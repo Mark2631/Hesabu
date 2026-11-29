@@ -2365,9 +2365,8 @@ function ReportsPage({ data, metrics, whatsappNumber, onWhatsAppUnavailable, rol
   </div>;
 }
 
-function SalesChannelsPage({ data, cloudMode, onNavigate }: {
+function SalesChannelsPage({ data, onNavigate }: {
   data: AppData;
-  cloudMode: boolean;
   onNavigate: (section: ModuleKey) => void;
 }) {
   const [tab, setTab] = useState<'overview' | 'customers' | 'store' | 'connections'>('overview');
@@ -2414,7 +2413,7 @@ function SalesChannelsPage({ data, cloudMode, onNavigate }: {
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
     { id: 'customers' as const, label: 'Customers' },
-    { id: 'store' as const, label: 'Online store' },
+    { id: 'store' as const, label: 'Online store · Coming soon' },
     { id: 'connections' as const, label: 'Connections' },
   ];
   return <div className="page-stack business-hub-page">
@@ -2476,9 +2475,9 @@ function SalesChannelsPage({ data, cloudMode, onNavigate }: {
         <div className="business-hub-connections">
           <article className="is-connected"><div className="business-hub-connection-icon"><Activity size={20}/></div><div><strong>Hesabu business records</strong><small>Sales, products, customers, invoices, purchases and balances</small></div><span className="business-hub-connection-status">Connected</span></article>
           <article><div className="business-hub-connection-icon"><MessageCircle size={20}/></div><div><strong>WhatsApp</strong><small>Click-to-chat links are available. Automated messaging and inbound sync are coming soon.</small></div><span className="business-hub-connection-status is-limited">Basic sharing</span></article>
-          <article><div className="business-hub-connection-icon"><Globe size={20}/></div><div><strong>Facebook & Instagram</strong><small>Publishing and message sync are coming soon; no account is connected.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
-          <article><div className="business-hub-connection-icon"><Wallet size={20}/></div><div><strong>M-Pesa Daraja</strong><small>Manual payment recording is available. STK Push and automatic verification are coming soon.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
-          <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Courier tracking and proof of delivery are coming soon.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
+          <article><div className="business-hub-connection-icon"><Globe size={20}/></div><div><strong>Facebook & Instagram</strong><small>Publishing and message sync are coming soon; no account is connected.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
+          <article><div className="business-hub-connection-icon"><Wallet size={20}/></div><div><strong>M-Pesa Daraja</strong><small>Manual payment recording is available. STK Push and automatic verification are coming soon.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
+          <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Courier tracking and proof of delivery are coming soon.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
         </div>
       </SectionCard>
       <SectionCard title="What is required to activate integrations" detail="Each connection must be authorized by the business owner and verified server-side.">
@@ -4021,7 +4020,7 @@ function App() {
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
         {active === 'accounts' && <AccountsPage data={data} metrics={metrics} />}
         {active === 'reports' && <ReportsPage data={data} metrics={metrics} whatsappNumber={whatsappNumber} onWhatsAppUnavailable={requestWhatsAppDestination} role={activeMember?.role ?? 'Owner'} demoMode={demoMode} />}
-        {active === 'integrations' && <SalesChannelsPage data={data} cloudMode={Boolean(cloudAccount)} onNavigate={navigate} />}
+        {active === 'integrations' && <SalesChannelsPage data={data} onNavigate={navigate} />}
         {active === 'settings' && <SettingsPage profile={data.profile} teamMembers={data.teamMembers} teamInvitations={data.teamInvitations ?? []} onSave={saveProfile} onAddMember={addTeamMember} onUpdateMember={updateTeamMember} onRevokeInvitation={revokeTeamInvitation} onCopyInvitation={copyTeamInvitation} canManageTeam={activeMember?.role === 'Owner' || activeMember?.role === 'Manager'} canAssignManager={activeMember?.role === 'Owner'} onReset={resetDemo} theme={theme} onThemeChange={setTheme} onOpenReports={() => navigate('reports')} whatsappNumber={whatsappNumber} onWhatsAppNumberChange={setWhatsAppNumber} onSaveWhatsApp={saveWhatsAppDestination} cloudMode={Boolean(cloudAccount)} onSignOut={() => { void handleCloudSignOut(); }} demoMode={demoMode} />}
         {active === 'more' && <MorePage allowedModules={allowedModules} onNavigate={navigate} />}
       </div>
