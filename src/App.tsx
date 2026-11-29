@@ -274,9 +274,9 @@ function Initials({ name }: { name: string }) {
   return <span className="avatar">{letters || 'H'}</span>;
 }
 
-function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
+function SaleDialog({ products, onClose, onCreate, onAddProduct }: {
   products: Product[]; onClose: () => void; onCreate: (input: NewInvoiceInput) => void;
-  onAddProduct: () => void; cloudMode: boolean;
+  onAddProduct: () => void;
 }) {
   const [customer, setCustomer] = useState('Walk-in customer');
   const [dueDate, setDueDate] = useState(addDays(today(), 7));
@@ -2462,14 +2462,7 @@ function SalesChannelsPage({ data, onNavigate }: {
           <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Courier tracking and proof of delivery are coming soon.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
         </div>
       </SectionCard>
-      <SectionCard title="What is required to activate integrations" detail="Each connection must be authorized by the business owner and verified server-side.">
-        <div className="business-hub-requirements">
-          <div><strong>WhatsApp Business Platform</strong><small>Meta Business Portfolio, WhatsApp Business Account, verified phone number, permanent/system-user token, phone-number ID, webhook URL and approved templates where required.</small></div>
-          <div><strong>Facebook and Instagram</strong><small>Meta developer app, business-owned Page and Instagram professional account, OAuth redirect, approved permissions, webhook subscriptions and app review where required.</small></div>
-          <div><strong>M-Pesa Daraja</strong><small>Safaricom developer app, consumer key/secret, shortcode, passkey, callback URL and production approval. Secrets must stay on the server.</small></div>
-          <div><strong>Online store and delivery</strong><small>Public storefront domain, order API, signed webhooks, idempotency keys, stock reservation rules and delivery partner credentials.</small></div>
-        </div>
-      </SectionCard>
+
     </>}
   </div>;
 }
@@ -3936,7 +3929,7 @@ function App() {
       onUpdateStock={() => setDialog({ kind: 'stock-picker' })}
     />
 
-    {dialog?.kind === 'sale' && <SaleDialog products={data.products} onClose={() => setDialog(null)} onCreate={createInvoice} onAddProduct={() => setDialog({ kind: 'product' })} cloudMode={Boolean(cloudAccount)} />}
+    {dialog?.kind === 'sale' && <SaleDialog products={data.products} onClose={() => setDialog(null)} onCreate={createInvoice} onAddProduct={() => setDialog({ kind: 'product' })} />}
     {dialog?.kind === 'stk' && <StkDialog invoices={data.invoices} initialInvoiceId={dialog.invoiceId} onClose={() => setDialog(null)} onCreate={createPaymentRequest} cloudMode={Boolean(cloudAccount)} />}
     {dialog?.kind === 'receipt' && <ReceiptDialog onClose={() => setDialog(null)} onCreate={addUnmatchedReceipt} />}
     {dialog?.kind === 'match-receipt' && selectedReceipt && <MatchReceiptDialog receipt={selectedReceipt} invoices={data.invoices} onClose={() => setDialog(null)} onMatch={invoiceId => matchUnmatchedReceipt(selectedReceipt.id, invoiceId)} />}
