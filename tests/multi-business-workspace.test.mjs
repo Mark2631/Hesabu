@@ -4,4 +4,4 @@ test('switching clears the previous tenant context before loading the selected b
 
 test('business settings refresh when the selected workspace changes',()=>{assert.match(app,/setForm\(profile\);[\s\S]*setSaved\(false\);[\s\S]*\}, \[profile\]\)/)});
 
-test('sign-in, sign-up and invitation acceptance refresh the workspace picker',()=>{assert.ok((app.match(/const memberships = await listMyBusinesses\(\);\s*setAvailableWorkspaces\(memberships\.filter\(item => item\.businesses\?\.id\)\);/g)||[]).length >= 5);assert.match(app,/const refreshedMemberships = await listMyBusinesses\(\);\s*setAvailableWorkspaces\(refreshedMemberships\.filter\(item => item\.businesses\?\.id\)\)/)});
+test('sign-in and invitation acceptance refresh the workspace picker, while first-business setup seeds it without another request',()=>{assert.ok((app.match(/const memberships = await listMyBusinesses\(\);\s*setAvailableWorkspaces\(memberships\.filter\(item => item\.businesses\?\.id\)\);/g)||[]).length >= 5);assert.match(app,/setAvailableWorkspaces\(\[\{\s*business_id: businessId, role: 'owner', status: 'active'/)});
