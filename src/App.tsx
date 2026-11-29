@@ -488,13 +488,11 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
   const [channel, setChannel] = useState<Exclude<PaymentChannel, 'credit'>>('mpesa');
   const [reference, setReference] = useState('');
   const [idempotencyKey] = useState(() => 'manual-payment:' + makeId('IDEM'));
-  const [demoStep, setDemoStep] = useState<'ready' | 'prompted' | 'approved' | 'declined'>('ready');
   useEffect(() => {
     const selected = outstandingInvoices.find(item => item.id === invoiceId);
     if (selected) {
       setAmount(String(invoiceBalance(selected)));
       setPhone(selected.phone || '');
-      setDemoStep('ready');
     }
   }, [invoiceId]);
   const submit = (event: FormEvent) => {
@@ -509,14 +507,15 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
     });
   };
   return <Modal
-    title={cloudMode ? 'Record a payment' : 'Request a payment'}
+    title={cloudMode ? 'Record a payment' : 'M-Pesa STK Push · Coming soon'}
     detail={cloudMode
       ? 'Record money already received against an outstanding customer sale. This does not initiate an M-Pesa STK prompt.'
-      : 'Preview the sample payment request and follow-up flow.'}
+      : 'Live payment requests are not connected. This sample workspace cannot send or simulate a payment.'}
     onClose={onClose}
   >
     <form className="modal-body" onSubmit={submit}>
-      {outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
+      {!cloudMode ? <div className="demo-notice"><Smartphone size={17} /><span><strong>Coming soon</strong><small>Live Safaricom STK Push and verified payment callbacks are not available. Close this window and record real payments only in a connected business workspace.</small></span></div>
+      : outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
         {!cloudMode && <div className="demo-notice"><Smartphone size={17} /><span><strong>Sample payment request</strong><small>No real Safaricom request will be sent in this preview.</small></span></div>}
         <SelectField label="Invoice" value={invoiceId} onChange={setInvoiceId} options={outstandingInvoices.map(item => ({
           value: item.id, label: item.number + ' · ' + item.customer + ' · ' + money(invoiceBalance(item)),
@@ -535,29 +534,10 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
           <Field label="Transaction / receipt reference (optional)" value={reference} onChange={setReference} placeholder="e.g. QTX8AB12CD" />
         </>}
         {invoice && <div className="balance-hint"><span>Unpaid invoice balance</span><strong>{money(invoiceBalance(invoice))}</strong></div>}
-        {!cloudMode && invoice && <div className="stk-demo-panel">
-          <div className="stk-demo-heading"><Smartphone size={17} /><span><strong>STK push training simulator</strong><small>Simulates the customer prompt. It never contacts Safaricom or updates this invoice.</small></span></div>
-          {demoStep === 'ready' && <Button variant="outline" block onClick={() => setDemoStep('prompted')} disabled={!phone.trim() || Number(amount) <= 0 || !invoice || Number(amount) > invoiceBalance(invoice)}>Preview simulated STK prompt</Button>}
-          {demoStep === 'prompted' && <div className="stk-demo-phone">
-            <span>HESABU TRAINING SIMULATION</span>
-            <strong>Pay {money(Number(amount) || 0)}?</strong>
-            <small>Simulated request to {phone}. No message was sent to this number.</small>
-            <div><Button size="sm" onClick={() => setDemoStep('approved')}>Simulate approval</Button><Button size="sm" variant="outline" onClick={() => setDemoStep('declined')}>Simulate decline</Button></div>
-          </div>}
-          {demoStep === 'approved' && <div className="stk-demo-result stk-demo-approved"><CheckCircle2 size={16} /><span><strong>Demo payment approved</strong><small>Training result only. No payment, cash balance or invoice was changed.</small></span></div>}
-          {demoStep === 'declined' && <div className="stk-demo-result stk-demo-declined"><AlertTriangle size={16} /><span><strong>Demo payment declined</strong><small>Training result only. No payment record was created.</small></span></div>}
-          {demoStep !== 'ready' && <Button size="sm" variant="ghost" onClick={() => setDemoStep('ready')}>Reset simulation</Button>}
-        </div>}
-        {!cloudMode && <div className="payment-flow-note">
-          <span className="flow-step flow-step-active">1 <small>Request</small></span><span className="flow-line" />
-          <span className="flow-step">2 <small>Customer PIN</small></span><span className="flow-line" />
-          <span className="flow-step">3 <small>Callback</small></span><span className="flow-line" />
-          <span className="flow-step">4 <small>Reconcile</small></span>
-        </div>}
         <div className="modal-footer">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={!invoice || Number(amount) <= 0 || Number(amount) > invoiceBalance(invoice)}>
-            {cloudMode ? 'Save payment' : 'Create sample request'}
+          <Button type="submit" disabled={!cloudMode || !invoice || Number(amount) <= 0 || Number(amount) > invoiceBalance(invoice)}>
+            Save payment
           </Button>
         </div>
       </>}
@@ -2385,77 +2365,12 @@ function ReportsPage({ data, metrics, whatsappNumber, onWhatsAppUnavailable, rol
   </div>;
 }
 
-function EmbeddedCheckoutDemo({ profile, products, onCreateOrder }: {
-  profile: BusinessProfile;
-  products: Product[];
-  onCreateOrder: (input: { productId: string; quantity: number; customer: string; phone: string }) => void;
-}) {
-  const availableProducts = products.filter(product => product.quantity > 0);
-  const [productId, setProductId] = useState(availableProducts[0]?.id || '');
-  const [quantity, setQuantity] = useState('1');
-  const [customer, setCustomer] = useState('Maua Cafe');
-  const [phone, setPhone] = useState('0718 230 011');
-  const product = availableProducts.find(item => item.id === productId);
-  const qty = Math.max(0, Number(quantity) || 0);
-  const total = product ? product.sellingPrice * qty : 0;
-  const invalid = !product || !customer.trim() || !phone.trim() || qty <= 0 || qty > (product?.quantity ?? 0);
-
-  return <div className="embedded-checkout-demo">
-    <div className="embedded-demo-heading">
-      <div>
-        <div className="eyebrow">ONLINE ORDER</div>
-        <h3>Place a sample order</h3>
-        <p>Try the customer ordering experience using this business’s product catalogue.</p>
-      </div>
-      <StatusPill status="delivered">Sample store</StatusPill>
-    </div>
-    <div className="embedded-demo-layout">
-      <div className="embedded-storefront">
-        <div className="embedded-storefront-brand">
-          <div className="embedded-storefront-mark">{profile.name.trim().charAt(0).toUpperCase() || 'S'}</div>
-          <div><strong>{profile.name}</strong><small>Online order</small></div>
-          <span className="secure-label">Sample storefront</span>
-        </div>
-        <div className="embedded-storefront-title">Complete your order</div>
-        <form className="embedded-storefront-form" onSubmit={event => {
-          event.preventDefault();
-          if (!invalid && product) onCreateOrder({ productId, quantity: qty, customer: customer.trim(), phone: phone.trim() });
-        }}>
-          <SelectField label="Product" value={productId} onChange={value => setProductId(value)}
-            options={availableProducts.map(item => ({ value: item.id, label: item.name + ' · ' + money(item.sellingPrice) }))} />
-          <div className="form-grid form-grid-two">
-            <Field label="Quantity" type="number" min={1} step={1} value={quantity} onChange={setQuantity} />
-            <Field label="Customer name" value={customer} onChange={setCustomer} required />
-          </div>
-          <Field label="Customer phone" value={phone} onChange={setPhone} required placeholder="07XX XXX XXX" />
-          <div className="embedded-checkout-total">
-            <div><span>Order total</span><small>{product ? product.name + ' × ' + numberText(qty) : 'Select an in-stock item'}</small></div>
-            <strong>{money(total)}</strong>
-          </div>
-          {product && qty > product.quantity && <div className="validation-note"><AlertTriangle size={14} /> Only {numberText(product.quantity)} units are currently available.</div>}
-          <Button type="submit" block disabled={invalid}>Place sample order</Button>
-          <div className="embedded-checkout-footnote">This is a sample order. It will appear in the Sales register and update the product quantity.</div>
-        </form>
-      </div>
-      <div className="embedded-flow">
-        <div className="embedded-flow-title">One connected business</div>
-        <div className="embedded-flow-step"><span>1</span><div><strong>Easy for customers</strong><small>Choose an item and place an order</small></div></div>
-        <div className="embedded-flow-step"><span>2</span><div><strong>Clear for your team</strong><small>Online orders appear with other sales</small></div></div>
-        <div className="embedded-flow-step"><span>3</span><div><strong>Stock stays current</strong><small>Product quantities update as sales are recorded</small></div></div>
-        <div className="embedded-flow-note">Keep the website you already have. Give the team one place to run the business.</div>
-      </div>
-    </div>
-  </div>;
-}
-
-function SalesChannelsPage({ data, onCreateDemoOrder, cloudMode, onNavigate }: {
+function SalesChannelsPage({ data, cloudMode, onNavigate }: {
   data: AppData;
-  onCreateDemoOrder: (input: { productId: string; quantity: number; customer: string; phone: string }) => void;
   cloudMode: boolean;
   onNavigate: (section: ModuleKey) => void;
 }) {
   const [tab, setTab] = useState<'overview' | 'customers' | 'store' | 'connections'>('overview');
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [promoProduct, setPromoProduct] = useState(data.products[0]?.id ?? '');
   const [query, setQuery] = useState('');
@@ -2546,26 +2461,24 @@ function SalesChannelsPage({ data, onCreateDemoOrder, cloudMode, onNavigate }: {
       <div className="business-hub-toolbar"><label className="business-hub-search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search customers by name or phone"/></label><span>{filteredCustomers.length} customers</span></div>
       {filteredCustomers.length ? <div className="business-hub-table-wrap"><table className="business-hub-table"><thead><tr><th>Customer</th><th>Orders</th><th>Total purchases</th><th>Balance due</th><th>Last order</th><th>Action</th></tr></thead><tbody>{filteredCustomers.map(customer => <tr key={customer.phone || customer.name}><td><strong>{customer.name}</strong><small>{customer.phone || 'No phone recorded'}</small></td><td>{customer.orders}</td><td>{money(customer.spend)}</td><td className={customer.due > 0 ? 'is-due' : ''}>{money(customer.due)}</td><td>{dateLabel(customer.lastOrder)}</td><td><button className="business-hub-link" disabled={!customer.phone} onClick={() => openCustomerWhatsApp(customer.phone, customer.name)}>Follow up on WhatsApp</button></td></tr>)}</tbody></table></div> : <EmptyState title={query ? 'No matching customers' : 'No customer history yet'} body="Record sales with customer names and phone numbers. Hesabu will build this list from your real business records." />}
     </SectionCard>}
-    {tab === 'store' && <>
-      <SectionCard title="Your digital catalogue" detail="A customer-facing catalogue should use the same products and stock balances as your business workspace.">
-        <div className="business-hub-store-head"><div><strong>{data.profile.name}</strong><small>{data.profile.location || 'Business location not added'} · {data.products.length} products</small></div><Button variant="outline" onClick={() => setPreviewOpen(true)}>Preview catalogue <ArrowRight size={15}/></Button></div>
-        {data.products.length ? <div className="business-hub-product-grid">{data.products.slice(0, 8).map(product => <article key={product.id}><div className="business-hub-product-placeholder"><Package size={24}/></div><strong>{product.name}</strong><span>{money(product.sellingPrice)} / {product.unit}</span><small>{product.quantity > 0 ? numberText(product.quantity) + ' ' + product.unit + ' available' : 'Out of stock'}</small></article>)}</div> : <EmptyState title="Your catalogue is empty" body="Add products in Inventory. The catalogue will use those same records instead of maintaining a second list." />}
-        <div className="business-hub-note"><strong>Publishing status: private preview</strong><span>This catalogue preview is inside Hesabu. A public shareable store, checkout, payment verification and automatic stock reservation still need the storefront backend and domain setup.</span></div>
-      </SectionCard>
-      {!cloudMode && <SectionCard title="Sample checkout" detail="Demonstration only. These orders do not reach a real customer or payment provider."><div className="sales-channel-demo-warning">Sample workspace · No live payments or public checkout.</div><EmbeddedCheckoutDemo profile={data.profile} products={data.products} onCreateOrder={onCreateDemoOrder} /></SectionCard>}
-      {previewOpen && <Modal title={data.profile.name + ' · Catalogue preview'} detail="This is a private preview of the products currently in your Hesabu workspace." onClose={() => setPreviewOpen(false)} size="lg">
-        <div className="business-hub-catalogue-modal"><p>{data.profile.location || 'Shop online or contact the business to order.'}</p>{data.products.map(product => <div key={product.id}><span className="business-hub-product-placeholder"><Package size={19}/></span><span><strong>{product.name}</strong><small>{product.quantity > 0 ? 'Available' : 'Out of stock'}</small></span><strong>{money(product.sellingPrice)}</strong></div>)}</div>
-        <div className="modal-footer"><Button variant="outline" onClick={() => setPreviewOpen(false)}>Close preview</Button></div>
-      </Modal>}
-    </>}
+    {tab === 'store' && <SectionCard title="Online store · Coming soon" detail="Public customer ordering is not enabled yet. No sample checkout or simulated order is available here.">
+      <div className="business-hub-note">
+        <strong>Not available for live orders</strong>
+        <span>A public catalogue, customer checkout, verified payment flow, stock reservation and delivery hand-off must be connected before customers can place orders.</span>
+      </div>
+      <div className="inline-form-actions">
+        <Button variant="outline" onClick={() => onNavigate('inventory')}>Manage products <ArrowRight size={14} /></Button>
+        <Button variant="ghost" onClick={() => setTab('overview')}>Back to Business Hub</Button>
+      </div>
+    </SectionCard>}
     {tab === 'connections' && <>
       <SectionCard title="Connected business tools" detail="Only services that have completed authorization and verification should show as connected.">
         <div className="business-hub-connections">
           <article className="is-connected"><div className="business-hub-connection-icon"><Activity size={20}/></div><div><strong>Hesabu business records</strong><small>Sales, products, customers, invoices, purchases and balances</small></div><span className="business-hub-connection-status">Connected</span></article>
-          <article><div className="business-hub-connection-icon"><MessageCircle size={20}/></div><div><strong>WhatsApp</strong><small>Click-to-chat links are available. Automated messaging and inbound sync need WhatsApp Business Platform setup.</small></div><span className="business-hub-connection-status is-limited">Basic sharing</span></article>
-          <article><div className="business-hub-connection-icon"><Globe size={20}/></div><div><strong>Facebook & Instagram</strong><small>Page authorization, publishing permissions and messaging webhooks are not configured.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
-          <article><div className="business-hub-connection-icon"><Wallet size={20}/></div><div><strong>M-Pesa Daraja</strong><small>Manual M-Pesa receipt recording is available. STK Push and verified callbacks are not connected.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
-          <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Orders can be managed internally; courier API tracking and proof of delivery are not connected.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
+          <article><div className="business-hub-connection-icon"><MessageCircle size={20}/></div><div><strong>WhatsApp</strong><small>Click-to-chat links are available. Automated messaging and inbound sync are coming soon.</small></div><span className="business-hub-connection-status is-limited">Basic sharing</span></article>
+          <article><div className="business-hub-connection-icon"><Globe size={20}/></div><div><strong>Facebook & Instagram</strong><small>Publishing and message sync are coming soon; no account is connected.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
+          <article><div className="business-hub-connection-icon"><Wallet size={20}/></div><div><strong>M-Pesa Daraja</strong><small>Manual payment recording is available. STK Push and automatic verification are coming soon.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
+          <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Courier tracking and proof of delivery are coming soon.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
         </div>
       </SectionCard>
       <SectionCard title="What is required to activate integrations" detail="Each connection must be authorized by the business owner and verified server-side.">
@@ -2728,7 +2641,7 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
               <div className="inline-form-actions"><Button variant="outline" onClick={onOpenReports}>Open daily digest</Button></div>
             </section>
           : <section className="preference-block">
-              <div><strong>WhatsApp daily digest</strong><p>Choose the number that should receive the prepared daily summary. Hesabu opens the chat for you to review and send.</p></div>
+              <div><strong>Daily summary sharing</strong><p>Save a WhatsApp destination and open a prepared daily summary. You review it and send it yourself.</p><small className="field-hint">Scheduled automatic delivery · Coming soon</small></div>
               <Field label="WhatsApp destination" value={whatsappNumber} onChange={onWhatsAppNumberChange} placeholder="2547XXXXXXXX" hint="Use country code, e.g. 254712345678. You can also enter a Kenyan number beginning with 07 or 01." />
               <div className="inline-form-actions">
                 <Button size="sm" variant="outline" disabled={!form.phone.trim()} onClick={() => onWhatsAppNumberChange(form.phone)}>
@@ -2736,7 +2649,7 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
                 </Button>
               </div>
               <div className="whatsapp-connection-note"><MessageCircle size={16} /><span>{cloudMode
-                ? 'Hesabu prepares the summary from saved business records and opens WhatsApp for you to review and send. Automatic scheduled delivery is not connected.'
+                ? 'Hesabu prepares the summary from saved business records and opens WhatsApp for you to review and send. Scheduled automatic delivery is coming soon. Manual click-to-chat sharing is available.'
                 : 'Click-to-chat is available in this preview. Automatic scheduled messages and attachments need the WhatsApp Business API connected on a secure server.'}</span></div>
               <div className="inline-form-actions">
                 {cloudMode && <Button variant="outline" onClick={onSaveWhatsApp}>Save destination</Button>}
@@ -3442,21 +3355,6 @@ function App() {
   };
 
 
-  const createWebsiteOrder = (input: { productId: string; quantity: number; customer: string; phone: string }) => {
-    const invoiceId = createInvoice({
-      customer: input.customer,
-      phone: input.phone,
-      dueDate: addDays(today(), 7),
-      discount: 0,
-      channel: 'credit',
-      saleType: 'pay_on_delivery',
-      items: [{ productId: input.productId, quantity: input.quantity }],
-      source: 'website',
-    });
-    if (invoiceId) setSelectedInvoiceId(invoiceId);
-  };
-
-
   const createPaymentRequest = (input: NewPaymentInput) => {
     if (cloudAccount) {
       void runCloudMutation(() => postCloudPayment(cloudAccount.business.id, {
@@ -4123,7 +4021,7 @@ function App() {
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
         {active === 'accounts' && <AccountsPage data={data} metrics={metrics} />}
         {active === 'reports' && <ReportsPage data={data} metrics={metrics} whatsappNumber={whatsappNumber} onWhatsAppUnavailable={requestWhatsAppDestination} role={activeMember?.role ?? 'Owner'} demoMode={demoMode} />}
-        {active === 'integrations' && <SalesChannelsPage data={data} onCreateDemoOrder={createWebsiteOrder} cloudMode={Boolean(cloudAccount)} onNavigate={navigate} />}
+        {active === 'integrations' && <SalesChannelsPage data={data} cloudMode={Boolean(cloudAccount)} onNavigate={navigate} />}
         {active === 'settings' && <SettingsPage profile={data.profile} teamMembers={data.teamMembers} teamInvitations={data.teamInvitations ?? []} onSave={saveProfile} onAddMember={addTeamMember} onUpdateMember={updateTeamMember} onRevokeInvitation={revokeTeamInvitation} onCopyInvitation={copyTeamInvitation} canManageTeam={activeMember?.role === 'Owner' || activeMember?.role === 'Manager'} canAssignManager={activeMember?.role === 'Owner'} onReset={resetDemo} theme={theme} onThemeChange={setTheme} onOpenReports={() => navigate('reports')} whatsappNumber={whatsappNumber} onWhatsAppNumberChange={setWhatsAppNumber} onSaveWhatsApp={saveWhatsAppDestination} cloudMode={Boolean(cloudAccount)} onSignOut={() => { void handleCloudSignOut(); }} demoMode={demoMode} />}
         {active === 'more' && <MorePage allowedModules={allowedModules} onNavigate={navigate} />}
       </div>
