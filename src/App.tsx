@@ -497,10 +497,10 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const value = Number(amount);
-    if (!invoice || value <= 0 || value > invoiceBalance(invoice)) return;
+    if (!cloudMode || !invoice || value <= 0 || value > invoiceBalance(invoice)) return;
     onCreate({
       invoiceId, phone, amount: value, channel,
-      origin: cloudMode ? 'manual' : 'daraja_demo',
+      origin: 'manual',
       reference: reference.trim(),
       idempotencyKey,
     });
@@ -513,9 +513,9 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
     onClose={onClose}
   >
     <form className="modal-body" onSubmit={submit}>
-      {!cloudMode ? <div className="demo-notice"><Smartphone size={17} /><span><strong>Coming soon</strong><small>Live Safaricom STK Push and verified payment callbacks are not available. Close this window and record real payments only in a connected business workspace.</small></span></div>
+      {!cloudMode ? <div className="demo-notice"><Smartphone size={17} /><span><strong>Coming soon</strong><small>Live Safaricom STK Push and verified payment callbacks are not available. Record real payments only in a connected business workspace.</small></span></div>
+        <div className="modal-footer"><Button variant="ghost" onClick={onClose}>Close</Button></div>
       : outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
-        {!cloudMode && <div className="demo-notice"><Smartphone size={17} /><span><strong>Sample payment request</strong><small>No real Safaricom request will be sent in this preview.</small></span></div>}
         <SelectField label="Invoice" value={invoiceId} onChange={setInvoiceId} options={outstandingInvoices.map(item => ({
           value: item.id, label: item.number + ' · ' + item.customer + ' · ' + money(invoiceBalance(item)),
         }))} />
