@@ -2508,6 +2508,10 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState<TeamRole>('Sales');
+  useEffect(() => {
+    setForm(profile);
+    setSaved(false);
+  }, [profile]);
   const update = (key: keyof BusinessProfile, value: string) => {
     setSaved(false); setForm(current => ({ ...current, [key]: value }));
   };
