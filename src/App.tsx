@@ -2530,10 +2530,10 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
     <SectionCard title="Business settings">
       <div className="section-tabs">
         <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>Business profile</button>
-        <button className={tab === 'team' ? 'active' : ''} onClick={() => setTab('team')}>Team <span>{teamMembers.length}</span></button>
+        <button className={tab === 'team' ? 'active' : ''} disabled={!cloudMode} onClick={() => cloudMode && setTab('team')}>{cloudMode ? <>Team <span>{teamMembers.length}</span></> : 'Team · Coming soon'}</button>
         <button className={tab === 'preferences' ? 'active' : ''} onClick={() => setTab('preferences')}>Preferences</button>
       </div>
-      {tab === 'profile' ? <form className="settings-form" onSubmit={event => {
+      {tab === 'team' && !cloudMode ? <div className="empty-state"><strong>Team access is available with a connected business account.</strong><p>Create a Hesabu account to invite staff, assign responsibilities and manage access.</p></div> : tab === 'profile' ? <form className="settings-form" onSubmit={event => {
         event.preventDefault(); onSave(form); if (!cloudMode) setSaved(true);
       }}>
         <div className="form-grid form-grid-two">
@@ -3714,11 +3714,8 @@ function App() {
         return false;
       }
     }
-    if (data.teamMembers.some(member => member.email.toLowerCase() === input.email.toLowerCase())) { notify('This email is already on the team'); return false; }
-    const member: TeamMember = { id: makeId('TEAM'), ...input, status: 'active' };
-    setData(current => ({ ...current, teamMembers: [...current.teamMembers, member] }));
-    notify('Team member added', input.name + ' has been added to this local workspace.');
-    return true;
+    notify('Team access is available after creating a connected business account.');
+    return false;
   };
 
   const updateTeamMember = async (id: string, patch: Partial<TeamMember>) => {
@@ -3737,7 +3734,7 @@ function App() {
       }
       return;
     }
-    setData(current => ({ ...current, teamMembers: current.teamMembers.map(member => member.id === id && member.role !== 'Owner' ? { ...member, ...patch } : member) }));
+    notify('Team access requires a connected business account. No changes were made.');
   };
 
   const revokeTeamInvitation = async (id: string) => {
