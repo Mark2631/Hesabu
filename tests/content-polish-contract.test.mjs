@@ -44,6 +44,6 @@ test('business administration keeps the main actions concise and avoids repeated
   assert.match(settings, /Invite staff with their own sign-in/);
   assert.match(settings, /invitation expires in 7 days/);
   assert.doesNotMatch(settings, /team-role-grid|permissions are enforced by the database/i);
-  assert.match(settings, /Hesabu opens WhatsApp with the summary\\. Review it and press Send\\./);
+  assert.ok(settings.includes('Hesabu opens WhatsApp with the summary. Review it and press Send.'));
   assert.doesNotMatch(settings, /Scheduled automatic delivery is coming soon\\. Manual click-to-chat sharing is available/);
 });
