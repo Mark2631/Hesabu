@@ -1447,7 +1447,7 @@ function FloatingAssistant({
     {panel === 'assistant' && <section className="assistant-drawer" role="dialog" aria-modal="false" aria-label="Hesabu">
       <header className="assistant-drawer-header">
         <span className="assistant-drawer-mark"><HesabuMark /></span>
-        <span><strong>Hesabu</strong><small>Business assistant · {cloudMode ? 'Your saved records' : 'This workspace'}</small></span>
+        <span><strong>Hesabu</strong><small>Business answers · {cloudMode ? 'Your saved records' : 'This workspace'}</small></span>
         <button type="button" className="icon-button" aria-label="Close assistant" onClick={() => setPanel(null)}><X size={18} /></button>
       </header>
       <div className="assistant-drawer-body">
@@ -1477,8 +1477,8 @@ function FloatingAssistant({
         <button type="submit" aria-label="Send question" disabled={!question.trim()}><ArrowUpRight size={18} /></button>
       </form>
       <p className="assistant-drawer-note">{cloudMode
-        ? 'Answers are calculated from saved records. If a figure is missing, add the transaction first.'
-        : 'Answers use saved records and fixed calculations; no figures are invented.'}</p>
+        ? 'Answers use saved records and fixed calculations. This is not a generative AI assistant; add missing transactions before asking again.'
+        : 'Answers use saved records and fixed calculations. This is not a generative AI assistant.'}</p>
     </section>}
     {panel === 'digest' && <section className="assistant-drawer digest-drawer" role="dialog" aria-modal="false" aria-label="Daily WhatsApp digest">
       <header className="assistant-drawer-header">
@@ -2406,7 +2406,6 @@ function SalesChannelsPage({ data, onNavigate }: {
     window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
   };
   const outstanding = data.invoices.reduce((total, invoice) => total + invoiceBalance(invoice), 0);
-  const onlineOrders = data.invoices.filter(invoice => invoice.source === 'website').length;
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
     { id: 'customers' as const, label: 'Customers' },
@@ -2414,7 +2413,7 @@ function SalesChannelsPage({ data, onNavigate }: {
     { id: 'connections' as const, label: 'Connections' },
   ];
   return <div className="page-stack business-hub-page">
-    <PageHeader title="Business Hub" description="Bring your customers, sales channels and daily operations together." />
+    <PageHeader title="Business Hub" description="Customer activity, promotions and everyday business follow-up." />
     <div className="business-hub-intro">
       <div><span className="business-hub-eyebrow">YOUR BUSINESS, CONNECTED</span><h2>Turn every conversation into a business record.</h2><p>Manage customer relationships, prepare promotions and see which channels are connected to your Hesabu workspace.</p></div>
       <div className="business-hub-intro-actions"><Button onClick={() => onNavigate('sales')}>Record a sale <ArrowRight size={15} /></Button><Button variant="outline" onClick={() => setTab('connections')}>Manage connections</Button></div>
@@ -2427,7 +2426,7 @@ function SalesChannelsPage({ data, onNavigate }: {
         <article><span>Customers recorded</span><strong>{numberText(customerRows.length)}</strong><small>From your existing invoices</small></article>
         <article><span>Outstanding balances</span><strong>{money(outstanding)}</strong><small>Across unpaid customer invoices</small></article>
         <article><span>Products to promote</span><strong>{numberText(data.products.filter(product => product.quantity > 0).length)}</strong><small>With stock available now</small></article>
-        <article><span>Online orders</span><strong>{numberText(onlineOrders)}</strong><small>Orders already marked as website sales</small></article>
+        <article><span>Sales recorded</span><strong>{numberText(data.invoices.filter(invoice => invoice.status !== 'draft').length)}</strong><small>Completed sales in this workspace</small></article>
       </div>
       <div className="business-hub-columns">
         <SectionCard title="Customer relationships" detail="Use purchase history to identify customers who need attention.">
@@ -2447,13 +2446,13 @@ function SalesChannelsPage({ data, onNavigate }: {
           </div> : <EmptyState title="Add products before promoting" body="Your product catalogue will power promotions, online listings and stock availability." />}
         </SectionCard>
       </div>
-      <SectionCard title="Your business workflow" detail="One connected record from the first customer enquiry to the final payment.">
+      <SectionCard title="Your operating cycle" detail="Each step uses saved records and returns to the same business workspace.">
         <div className="business-hub-flow">
-          <div><span>01</span><strong>Attract</strong><small>Social posts, referrals and your online catalogue</small></div><div><span>02</span><strong>Talk</strong><small>WhatsApp and customer enquiries</small></div><div><span>03</span><strong>Sell</strong><small>Quotes, orders, invoices and payments</small></div><div><span>04</span><strong>Fulfil</strong><small>Pick, pack, dispatch and deliver</small></div><div><span>05</span><strong>Understand</strong><small>Profit, repeat customers and stock decisions</small></div>
+          <div><span>01</span><strong>Record sale</strong><small>Save the items, quantities, prices and customer balance</small></div><div><span>02</span><strong>Record payment</strong><small>Post money already received by M-Pesa, cash, bank or card</small></div><div><span>03</span><strong>Reconcile</strong><small>Match unallocated receipts to the correct customer sale</small></div><div><span>04</span><strong>Replenish</strong><small>Order stock, receive goods and update supplier balances</small></div><div><span>05</span><strong>Review</strong><small>Use reports, stock cover and outstanding balances to plan the next cycle</small></div>
         </div>
       </SectionCard>
     </>}
-    {tab === 'customers' && <SectionCard title="Customer book" detail="A practical CRM built from your existing customer and invoice records.">
+    {tab === 'customers' && <SectionCard title="Customer book" detail="Customer history and balances built from your existing sales records.">
       <div className="business-hub-toolbar"><label className="business-hub-search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search customers by name or phone"/></label><span>{filteredCustomers.length} customers</span></div>
       {filteredCustomers.length ? <div className="business-hub-table-wrap"><table className="business-hub-table"><thead><tr><th>Customer</th><th>Orders</th><th>Total purchases</th><th>Balance due</th><th>Last order</th><th>Action</th></tr></thead><tbody>{filteredCustomers.map(customer => <tr key={customer.phone || customer.name}><td><strong>{customer.name}</strong><small>{customer.phone || 'No phone recorded'}</small></td><td>{customer.orders}</td><td>{money(customer.spend)}</td><td className={customer.due > 0 ? 'is-due' : ''}>{money(customer.due)}</td><td>{dateLabel(customer.lastOrder)}</td><td><button className="business-hub-link" disabled={!customer.phone} onClick={() => openCustomerWhatsApp(customer.phone, customer.name)}>Follow up on WhatsApp</button></td></tr>)}</tbody></table></div> : <EmptyState title={query ? 'No matching customers' : 'No customer history yet'} body="Record sales with customer names and phone numbers. Hesabu will build this list from your real business records." />}
     </SectionCard>}
