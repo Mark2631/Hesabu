@@ -282,8 +282,7 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
   const [dueDate, setDueDate] = useState(addDays(today(), 7));
   const [discount, setDiscount] = useState('0');
   const [channel, setChannel] = useState<PaymentChannel>('mpesa');
-  const [saleType, setSaleType] = useState<SaleType>('walk_in');
-  const [source, setSource] = useState<Invoice['source']>('pos');
+  const [saleType, setSaleType] = useState<Exclude<SaleType, 'enquiry'>>('walk_in');
   const [searchTerm, setSearchTerm] = useState('');
   const [items, setItems] = useState<Array<{ productId: string; quantity: string }>>([]);
   const [formError, setFormError] = useState('');
@@ -298,14 +297,14 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
   const itemCount = items.reduce((count, item) => count + (Number(item.quantity) || 0), 0);
 
   const addProduct = (product: Product) => {
-    if (saleType !== 'enquiry' && product.quantity <= 0) return;
+    if (product.quantity <= 0) return;
     setItems(current => {
       const existing = current.find(item => item.productId === product.id);
       if (!existing) return [...current, { productId: product.id, quantity: '1' }];
       return current.map(item => {
         if (item.productId !== product.id) return item;
         const nextQuantity = (Number(item.quantity) || 0) + 1;
-        return { ...item, quantity: String(saleType === 'enquiry' ? nextQuantity : Math.min(product.quantity, nextQuantity)) };
+        return { ...item, quantity: String(Math.min(product.quantity, nextQuantity)) };
       });
     });
     setSearchTerm('');
@@ -321,14 +320,14 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
     setItems(current => current.map(item => {
       if (item.productId !== productId) return item;
       const next = Math.max(1, (Number(item.quantity) || 0) + change);
-      return { ...item, quantity: String(saleType === 'enquiry' ? next : Math.min(product.quantity, next)) };
+      return { ...item, quantity: String(Math.min(product.quantity, next)) };
     }));
     setFormError('');
   };
   const removeProduct = (productId: string) => setItems(current => current.filter(item => item.productId !== productId));
 
   const changeSaleType = (value: string) => {
-    const nextType = value as SaleType;
+    const nextType = value as Exclude<SaleType, 'enquiry'>;
     setSaleType(nextType);
     if (nextType === 'walk_in') setChannel(current => current === 'credit' ? 'mpesa' : current);
     else setChannel('credit');
@@ -350,40 +349,34 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
       setFormError('Discount cannot be greater than the sale subtotal.');
       return;
     }
-    if (saleType !== 'enquiry') {
-      for (const item of validItems) {
-        const product = productFor(item.productId);
-        if (!product || item.quantity > product.quantity) {
-          setFormError(product
-            ? 'Only ' + numberText(product.quantity) + ' ' + product.unit + ' of ' + product.name + ' are available.'
-            : 'One of the selected products is no longer available.');
-          return;
-        }
+    for (const item of validItems) {
+      const product = productFor(item.productId);
+      if (!product || item.quantity > product.quantity) {
+        setFormError(product
+          ? 'Only ' + numberText(product.quantity) + ' ' + product.unit + ' of ' + product.name + ' are available.'
+          : 'One of the selected products is no longer available.');
+        return;
       }
     }
-    if (saleType === 'walk_in' && total <= 0) {
+    if (total <= 0) {
       setFormError('Enter a sale amount greater than zero.');
       return;
     }
     onCreate({
       customer: customer.trim() || 'Walk-in customer',
       phone: '',
-      dueDate: saleType === 'enquiry' ? '' : dueDate,
+      dueDate,
       discount: discountValue,
       channel: saleType === 'walk_in' ? channel : 'credit',
       saleType,
       items: validItems,
-      source,
+      source: 'pos',
     });
   };
 
-  return <Modal title={saleType === 'enquiry' ? 'Save an enquiry' : 'Record a sale'} detail={saleType === 'enquiry'
-    ? 'Prepare a quote without recording income, deducting stock or changing customer balances.'
-    : 'Add items, then record payment or leave a balance due.'} onClose={onClose} size="lg">
+  return <Modal title="Record a sale" detail="Add items, then record payment or leave a balance due." onClose={onClose} size="lg">
     <form className="modal-body sale-entry-form" onSubmit={submit}>
       <Field label="Customer or account (optional)" value={customer} onChange={setCustomer} placeholder="Walk-in customer" />
-      <div className="field-hint">A phone number is not required to record a sale.</div>
-
       <div className="sale-type-row">
         <SelectField label="Transaction type" value={saleType} onChange={changeSaleType} options={[
           { value: 'walk_in', label: 'Walk-in sale' },
@@ -394,7 +387,6 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
           {saleType === 'walk_in' && 'Payment is recorded now using the method selected below.'}
           {saleType === 'pay_on_delivery' && 'The sale and stock are recorded now. Payment remains outstanding until delivery.'}
           {saleType === 'credit' && 'Record the sale and stock now. The customer balance remains unpaid.'}
-          {saleType === 'enquiry' && 'Saves a draft quote only. No income, stock movement or receivable is recorded.'}
         </div>
       </div>
 
@@ -416,7 +408,7 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
       <div className="sale-product-results" aria-label="Matching products">
         {productResults.length ? productResults.map(product => {
           const alreadyAdded = items.some(item => item.productId === product.id);
-          const unavailable = saleType !== 'enquiry' && product.quantity <= 0;
+          const unavailable = product.quantity <= 0;
           return <button type="button" className="sale-product-result" key={product.id} onClick={() => addProduct(product)} disabled={unavailable}>
             <span className="sale-product-result-main"><strong>{product.name}</strong><small>{product.sku || product.category} · {numberText(product.quantity)} {product.unit} available</small></span>
             <span className="sale-product-result-price">{money(product.sellingPrice)}</span>
@@ -437,7 +429,7 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
             <div className="sale-quantity-control">
               <button type="button" className="sale-quantity-step" aria-label={'Reduce ' + product.name + ' quantity'} onClick={() => stepQuantity(product.id, -1)} disabled={quantity <= 1}><Minus size={13} /></button>
               <input className="sale-quantity-input" type="number" min={1} step={1} inputMode="numeric" aria-label={product.name + ' quantity'} value={item.quantity} onChange={event => updateQuantity(product.id, event.target.value)} />
-              <button type="button" className="sale-quantity-step" aria-label={'Increase ' + product.name + ' quantity'} onClick={() => stepQuantity(product.id, 1)} disabled={saleType !== 'enquiry' && quantity >= product.quantity}><Plus size={13} /></button>
+              <button type="button" className="sale-quantity-step" aria-label={'Increase ' + product.name + ' quantity'} onClick={() => stepQuantity(product.id, 1)} disabled={quantity >= product.quantity}><Plus size={13} /></button>
             </div>
             <strong className="sale-cart-line-total">{money(product.sellingPrice * quantity)}</strong>
             <button type="button" className="sale-cart-remove" aria-label={'Remove ' + product.name} onClick={() => removeProduct(product.id)}><X size={15} /></button>
@@ -453,23 +445,17 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
             { value: 'mpesa', label: 'M-Pesa received' }, { value: 'cash', label: 'Cash received' },
             { value: 'bank', label: 'Bank transfer received' }, { value: 'card', label: 'Card payment received' },
           ]} />
-          : saleType !== 'enquiry'
-            ? <Field label="Expected payment date" type="date" value={dueDate} onChange={setDueDate} />
-            : <div className="sale-enquiry-note">No payment is requested or recorded for an enquiry.</div>}
+          : <Field label="Expected payment date" type="date" value={dueDate} onChange={setDueDate} />}
       </div>
-      <SelectField label="Recorded through" value={source} onChange={value => setSource(value as Invoice['source'])} options={cloudMode
-        ? [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'manual', label: 'Manual entry' }]
-        : [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'manual', label: 'Manual entry' }]} />
-
       <div className="dialog-total">
         <span><span>Items</span><strong>{items.length}</strong></span>
         <span><span>Subtotal</span><strong>{money(subtotal)}</strong></span>
         <span><span>Discount</span><strong>−{money(discountValue)}</strong></span>
-        <span className="dialog-total-final"><span>{saleType === 'enquiry' ? 'Quote total' : saleType === 'walk_in' ? 'Paid now' : 'Amount outstanding'}</span><strong>{money(total)}</strong></span>
+        <span className="dialog-total-final"><span>{saleType === 'walk_in' ? 'Paid now' : 'Amount outstanding'}</span><strong>{money(total)}</strong></span>
       </div>
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={!items.length || total <= 0}><Check size={16} /> {saleType === 'enquiry' ? 'Save enquiry' : 'Post sale'}</Button>
+        <Button type="submit" disabled={!items.length || total <= 0}><Check size={16} /> Post sale</Button>
       </div>
     </form>
   </Modal>;
