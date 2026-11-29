@@ -17,7 +17,8 @@ test('product copy uses consistent, owner-friendly navigation terms', () => {
 });
 
 test('public product copy is concise and accurately describes the demo', () => {
-  assert.match(app, /Record sales, payments, stock and expenses in one place./);
+  assert.match(app, /Sales, stock and cash\. One connected business record\./);
+  assert.match(app, /Record what you sell, what customers pay, what you spend and what remains in stock\./);
   assert.doesNotMatch(app, /Explore a sample Kenyan shop|No account needed|Changes reset when you leave/);
   assert.match(app, /Changes are temporary and reset when you exit./);
   assert.match(app, /M-Pesa entries are recorded manually/);
@@ -32,6 +33,6 @@ test('typography and reading-rhythm polish is loaded after the existing design l
 });
 
 test('search and social metadata describe the actual Hesabu product', () => {
-  assert.match(html, /Hesabu \| Clear records for everyday business/);
-  assert.match(html, /Hesabu helps Kenyan businesses record sales/);
+  assert.match(html, /Hesabu \| Business records for Kenyan SMEs/);
+  assert.match(html, /Hesabu helps Kenyan SMEs connect sales/);
 });
