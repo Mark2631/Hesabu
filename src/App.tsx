@@ -2895,8 +2895,10 @@ function App() {
         if (pending) {
           const businessId = await createBusiness(pending);
           await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: pending.whatsappDigestEnabled, whatsappRecipientPhone: pending.whatsappRecipientPhone });
-          const refreshedMemberships = await listMyBusinesses();
-          setAvailableWorkspaces(refreshedMemberships.filter(item => item.businesses?.id));
+          setAvailableWorkspaces([{
+            business_id: businessId, role: 'owner', status: 'active',
+            businesses: { id: businessId, name: pending.businessName, industry: pending.industry || null },
+          }]);
           clearPendingOnboarding();
           setWhatsAppNumber(pending.whatsappRecipientPhone);
           setCloudAccount({ user: result.user, business: { id: businessId, name: pending.businessName, industry: pending.industry || null } });
@@ -3019,8 +3021,10 @@ function App() {
       if (!pending) throw new Error('Your sign-in was accepted, but this account has no business workspace yet. Complete the business setup on the device where you created the account.');
       const businessId = await createBusiness(pending);
       await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: pending.whatsappDigestEnabled, whatsappRecipientPhone: pending.whatsappRecipientPhone });
-      const refreshedMemberships = await listMyBusinesses();
-      setAvailableWorkspaces(refreshedMemberships.filter(item => item.businesses?.id));
+      setAvailableWorkspaces([{
+        business_id: businessId, role: 'owner', status: 'active',
+        businesses: { id: businessId, name: pending.businessName, industry: pending.industry || null },
+      }]);
       clearPendingOnboarding();
       setWhatsAppNumber(pending.whatsappRecipientPhone);
       setCloudAccount({ user: session.user, business: { id: businessId, name: pending.businessName, industry: pending.industry || null } });
@@ -3073,8 +3077,10 @@ function App() {
         savePendingOnboarding(input);
         const businessId = await createBusiness(input);
         await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: input.whatsappDigestEnabled, whatsappRecipientPhone: input.whatsappRecipientPhone });
-        const refreshedMemberships = await listMyBusinesses();
-        setAvailableWorkspaces(refreshedMemberships.filter(item => item.businesses?.id));
+        setAvailableWorkspaces([{
+          business_id: businessId, role: 'owner', status: 'active',
+          businesses: { id: businessId, name: input.businessName, industry: input.industry || null },
+        }]);
         clearPendingOnboarding();
         setWhatsAppNumber(input.whatsappRecipientPhone);
         setCloudAccount({ user: result.session.user, business: { id: businessId, name: input.businessName, industry: input.industry || null } });
