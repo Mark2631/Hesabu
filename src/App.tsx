@@ -513,9 +513,10 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
     onClose={onClose}
   >
     <form className="modal-body" onSubmit={submit}>
-      {!cloudMode ? <div className="demo-notice"><Smartphone size={17} /><span><strong>Coming soon</strong><small>Live Safaricom STK Push and verified payment callbacks are not available. Record real payments only in a connected business workspace.</small></span></div>
+      {!cloudMode ? <>
+        <div className="demo-notice"><Smartphone size={17} /><span><strong>Coming soon</strong><small>Live Safaricom STK Push and verified payment callbacks are not available. Record real payments only in a connected business workspace.</small></span></div>
         <div className="modal-footer"><Button variant="ghost" onClick={onClose}>Close</Button></div>
-      : outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
+      </> : outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
         <SelectField label="Invoice" value={invoiceId} onChange={setInvoiceId} options={outstandingInvoices.map(item => ({
           value: item.id, label: item.number + ' · ' + item.customer + ' · ' + money(invoiceBalance(item)),
         }))} />
