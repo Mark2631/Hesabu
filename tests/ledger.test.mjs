@@ -211,12 +211,14 @@ test('enquiries do not post stock, payment or finance movements', async () => {
   assert.match(source, /postedInvoices = data\.invoices\.filter\(invoice => invoice\.status !== 'draft'\)/);
 });
 
-test('the cloud STK training panel is explicitly non-posting', async () => {
+test('unconnected M-Pesa requests are locked instead of simulated', async () => {
   const source = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  assert.match(source, /STK push training simulator/);
-  assert.match(source, /It never contacts Safaricom or updates this invoice/);
-  assert.match(source, /Simulate approval/);
-  assert.match(source, /No payment, cash balance or invoice was changed/);
+  assert.match(source, /M-Pesa STK · Coming soon/);
+  assert.match(source, /disabled=\{!cloudMode\}/);
+  assert.match(source, /Live Safaricom STK Push and verified payment callbacks are not available/);
+  assert.doesNotMatch(source, /STK push training simulator|Simulate approval|Daraja simulator|payment-request simulator/);
+  assert.doesNotMatch(source, /const resolvePayment/);
+  assert.match(source, /Manually recorded payment received/);
 });
 
 
