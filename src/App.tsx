@@ -2881,6 +2881,7 @@ function App() {
         clearPendingTeamInvitation();
         setPendingInviteToken(null);
         const memberships = await listMyBusinesses();
+        setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
         const invited = memberships.find(item => item.business_id === businessId && item.businesses?.id);
         if (!invited?.businesses) throw new Error('The invitation was accepted but the business could not be loaded.');
         setCloudAccount({ user: result.user, business: { id: invited.businesses.id, name: invited.businesses.name, industry: invited.businesses.industry } });
@@ -2894,6 +2895,8 @@ function App() {
         if (pending) {
           const businessId = await createBusiness(pending);
           await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: pending.whatsappDigestEnabled, whatsappRecipientPhone: pending.whatsappRecipientPhone });
+          const refreshedMemberships = await listMyBusinesses();
+          setAvailableWorkspaces(refreshedMemberships.filter(item => item.businesses?.id));
           clearPendingOnboarding();
           setWhatsAppNumber(pending.whatsappRecipientPhone);
           setCloudAccount({ user: result.user, business: { id: businessId, name: pending.businessName, industry: pending.industry || null } });
@@ -3000,6 +3003,7 @@ function App() {
       clearPendingTeamInvitation();
       setPendingInviteToken(null);
       const memberships = await listMyBusinesses();
+        setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
       const invited = memberships.find(item => item.business_id === businessId && item.businesses?.id);
       if (!invited?.businesses) throw new Error('The invitation was accepted but the business could not be loaded.');
       setCloudAccount({ user: session.user, business: { id: invited.businesses.id, name: invited.businesses.name, industry: invited.businesses.industry } });
@@ -3008,12 +3012,15 @@ function App() {
       return;
     }
     const memberships = await listMyBusinesses();
+        setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
     const membership = memberships.find(item => item.businesses?.id);
     if (!membership?.businesses) {
       const pending = readPendingOnboarding(session.user.email || email, session.user.user_metadata);
       if (!pending) throw new Error('Your sign-in was accepted, but this account has no business workspace yet. Complete the business setup on the device where you created the account.');
       const businessId = await createBusiness(pending);
       await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: pending.whatsappDigestEnabled, whatsappRecipientPhone: pending.whatsappRecipientPhone });
+          const refreshedMemberships = await listMyBusinesses();
+          setAvailableWorkspaces(refreshedMemberships.filter(item => item.businesses?.id));
       clearPendingOnboarding();
       setWhatsAppNumber(pending.whatsappRecipientPhone);
       setCloudAccount({ user: session.user, business: { id: businessId, name: pending.businessName, industry: pending.industry || null } });
@@ -3040,6 +3047,7 @@ function App() {
       clearPendingTeamInvitation();
       setPendingInviteToken(null);
       const memberships = await listMyBusinesses();
+        setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
       const invited = memberships.find(item => item.business_id === businessId && item.businesses?.id);
       if (!invited?.businesses) throw new Error('The invitation was accepted but the business could not be loaded.');
       setCloudAccount({ user: result.session.user, business: { id: invited.businesses.id, name: invited.businesses.name, industry: invited.businesses.industry } });
@@ -3047,6 +3055,7 @@ function App() {
       // Duplicate-signup recovery may have authenticated an existing account.
       // Reuse its workspace instead of creating a second business.
       const memberships = await listMyBusinesses();
+        setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
       const existingMembership = memberships.find(item => item.businesses?.id);
       if (existingMembership?.businesses) {
         clearPendingOnboarding();
@@ -3064,6 +3073,8 @@ function App() {
         savePendingOnboarding(input);
         const businessId = await createBusiness(input);
         await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: input.whatsappDigestEnabled, whatsappRecipientPhone: input.whatsappRecipientPhone });
+        const refreshedMemberships = await listMyBusinesses();
+        setAvailableWorkspaces(refreshedMemberships.filter(item => item.businesses?.id));
         clearPendingOnboarding();
         setWhatsAppNumber(input.whatsappRecipientPhone);
         setCloudAccount({ user: result.session.user, business: { id: businessId, name: input.businessName, industry: input.industry || null } });
