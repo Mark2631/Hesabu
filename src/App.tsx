@@ -1528,8 +1528,8 @@ function FloatingAssistant({
   </>;
 }
 
-function OverviewPage({ data, metrics, role, allowedModules, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
-  data: AppData; metrics: ReturnType<typeof getMetrics>; role: TeamRole; allowedModules: ModuleKey[];
+function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
+  data: AppData; metrics: ReturnType<typeof getMetrics>; cloudMode: boolean; role: TeamRole; allowedModules: ModuleKey[];
   onCreateSale: () => void; onCreateProduct: () => void;
   onNavigate: (section: ModuleKey) => void; onSelectInvoice: (id: string) => void;
   onRecordExpense: () => void; onRecordPayment: () => void; onRecordReceipt: () => void;
@@ -1589,15 +1589,15 @@ function OverviewPage({ data, metrics, role, allowedModules, onCreateSale, onCre
     })) : []),
   ].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 7);
 
-  const quickActions: Array<{ label: string; icon: LucideIcon; run: () => void }> =
+  const quickActions: Array<{ label: string; icon: LucideIcon; run: () => void; disabled?: boolean }> =
     role === 'Owner' || role === 'Manager' ? [
       { label: 'Sale', icon: ArrowUpRight, run: onCreateSale },
       { label: 'Expense', icon: ArrowDownLeft, run: onRecordExpense },
-      { label: 'Payment', icon: Wallet, run: onRecordPayment },
+      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Stock', icon: Package, run: onQuickStock },
     ] : role === 'Sales' ? [
       { label: 'Sale', icon: ArrowUpRight, run: onCreateSale },
-      { label: 'Payment', icon: Wallet, run: onRecordPayment },
+      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Receipt', icon: ArrowDownLeft, run: onRecordReceipt },
       { label: 'Follow up', icon: Receipt, run: () => onNavigate('sales') },
     ] : role === 'Inventory' ? [
@@ -1607,7 +1607,7 @@ function OverviewPage({ data, metrics, role, allowedModules, onCreateSale, onCre
       { label: 'Suppliers', icon: Truck, run: () => onNavigate('procurement') },
     ] : [
       { label: 'Expense', icon: ArrowDownLeft, run: onRecordExpense },
-      { label: 'Payment', icon: Wallet, run: onRecordPayment },
+      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Receipt', icon: ArrowDownLeft, run: onRecordReceipt },
       { label: 'Reports', icon: BarChart3, run: () => onNavigate('reports') },
     ];
@@ -1630,7 +1630,7 @@ function OverviewPage({ data, metrics, role, allowedModules, onCreateSale, onCre
       </div>
       <strong className="finance-balance-value">{money(heroValue)}</strong>
       <div className="finance-balance-actions" aria-label="Quick business actions">
-        {quickActions.map(({ label, icon: Icon, run }) => <button type="button" key={label} onClick={run}>
+        {quickActions.map(({ label, icon: Icon, run, disabled }) => <button type="button" key={label} onClick={run} disabled={disabled}>
           <span><Icon size={19} /></span><strong>{label}</strong>
         </button>)}
       </div>
@@ -3913,7 +3913,7 @@ function App() {
           </div>
         </div>}
         {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re viewing saved records.</strong> {lastSyncedAt ? 'Last synced ' + dateTimeLabel(lastSyncedAt) + '. ' : 'The last sync time is unavailable. '}New sales, payments and stock changes are paused until you reconnect. Nothing is posted offline.</span></div>}
-        {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} allowedModules={allowedModules} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
+        {active === 'overview' && <OverviewPage data={data} metrics={metrics} cloudMode={Boolean(cloudAccount)} role={activeMember?.role ?? 'Owner'} allowedModules={allowedModules} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
         {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
         {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
