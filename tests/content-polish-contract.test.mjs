@@ -36,3 +36,14 @@ test('search and social metadata describe the actual Hesabu product', () => {
   assert.match(html, /Hesabu \| Business records for Kenyan SMEs/);
   assert.match(html, /Hesabu helps Kenyan SMEs connect sales/);
 });
+
+test('business administration keeps the main actions concise and avoids repeated role copy', () => {
+  const start = app.indexOf('function SettingsPage');
+  const end = app.indexOf('\\nfunction ', start + 10);
+  const settings = app.slice(start, end);
+  assert.match(settings, /Invite staff with their own sign-in/);
+  assert.match(settings, /invitation expires in 7 days/);
+  assert.doesNotMatch(settings, /team-role-grid|permissions are enforced by the database/i);
+  assert.match(settings, /Hesabu opens WhatsApp with the summary\\. Review it and press Send\\./);
+  assert.doesNotMatch(settings, /Scheduled automatic delivery is coming soon\\. Manual click-to-chat sharing is available/);
+});
