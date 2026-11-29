@@ -12,6 +12,7 @@ import {
 import { allocateIncomingPayment, buildJournalPair, buildTrialBalance, calculateGrossProfit, isJournalBalanced, isTrialBalanceBalanced, outstandingBalance, planPurchaseReceipt, weightedAverageUnitCost } from './finance';
 import { addBusinessDays, businessDate, formatBusinessDate, formatBusinessDateTime, formatBusinessDay } from './business-time';
 import { makePublicDemoData } from './demo-data';
+import { buildBusinessInsights } from './business-insights';
 import { createXlsxWorkbook } from './xlsx';
 const EMPTY_WORKSPACE_DATA: AppData = {
   profile: {
@@ -273,16 +274,15 @@ function Initials({ name }: { name: string }) {
   return <span className="avatar">{letters || 'H'}</span>;
 }
 
-function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
+function SaleDialog({ products, onClose, onCreate, onAddProduct }: {
   products: Product[]; onClose: () => void; onCreate: (input: NewInvoiceInput) => void;
-  onAddProduct: () => void; cloudMode: boolean;
+  onAddProduct: () => void;
 }) {
   const [customer, setCustomer] = useState('Walk-in customer');
   const [dueDate, setDueDate] = useState(addDays(today(), 7));
   const [discount, setDiscount] = useState('0');
   const [channel, setChannel] = useState<PaymentChannel>('mpesa');
-  const [saleType, setSaleType] = useState<SaleType>('walk_in');
-  const [source, setSource] = useState<Invoice['source']>('pos');
+  const [saleType, setSaleType] = useState<Exclude<SaleType, 'enquiry'>>('walk_in');
   const [searchTerm, setSearchTerm] = useState('');
   const [items, setItems] = useState<Array<{ productId: string; quantity: string }>>([]);
   const [formError, setFormError] = useState('');
@@ -297,14 +297,14 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
   const itemCount = items.reduce((count, item) => count + (Number(item.quantity) || 0), 0);
 
   const addProduct = (product: Product) => {
-    if (saleType !== 'enquiry' && product.quantity <= 0) return;
+    if (product.quantity <= 0) return;
     setItems(current => {
       const existing = current.find(item => item.productId === product.id);
       if (!existing) return [...current, { productId: product.id, quantity: '1' }];
       return current.map(item => {
         if (item.productId !== product.id) return item;
         const nextQuantity = (Number(item.quantity) || 0) + 1;
-        return { ...item, quantity: String(saleType === 'enquiry' ? nextQuantity : Math.min(product.quantity, nextQuantity)) };
+        return { ...item, quantity: String(Math.min(product.quantity, nextQuantity)) };
       });
     });
     setSearchTerm('');
@@ -320,14 +320,14 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
     setItems(current => current.map(item => {
       if (item.productId !== productId) return item;
       const next = Math.max(1, (Number(item.quantity) || 0) + change);
-      return { ...item, quantity: String(saleType === 'enquiry' ? next : Math.min(product.quantity, next)) };
+      return { ...item, quantity: String(Math.min(product.quantity, next)) };
     }));
     setFormError('');
   };
   const removeProduct = (productId: string) => setItems(current => current.filter(item => item.productId !== productId));
 
   const changeSaleType = (value: string) => {
-    const nextType = value as SaleType;
+    const nextType = value as Exclude<SaleType, 'enquiry'>;
     setSaleType(nextType);
     if (nextType === 'walk_in') setChannel(current => current === 'credit' ? 'mpesa' : current);
     else setChannel('credit');
@@ -349,52 +349,44 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
       setFormError('Discount cannot be greater than the sale subtotal.');
       return;
     }
-    if (saleType !== 'enquiry') {
-      for (const item of validItems) {
-        const product = productFor(item.productId);
-        if (!product || item.quantity > product.quantity) {
-          setFormError(product
-            ? 'Only ' + numberText(product.quantity) + ' ' + product.unit + ' of ' + product.name + ' are available.'
-            : 'One of the selected products is no longer available.');
-          return;
-        }
+    for (const item of validItems) {
+      const product = productFor(item.productId);
+      if (!product || item.quantity > product.quantity) {
+        setFormError(product
+          ? 'Only ' + numberText(product.quantity) + ' ' + product.unit + ' of ' + product.name + ' are available.'
+          : 'One of the selected products is no longer available.');
+        return;
       }
     }
-    if (saleType === 'walk_in' && total <= 0) {
+    if (total <= 0) {
       setFormError('Enter a sale amount greater than zero.');
       return;
     }
     onCreate({
       customer: customer.trim() || 'Walk-in customer',
       phone: '',
-      dueDate: saleType === 'enquiry' ? '' : dueDate,
+      dueDate,
       discount: discountValue,
       channel: saleType === 'walk_in' ? channel : 'credit',
       saleType,
       items: validItems,
-      source,
+      source: 'pos',
     });
   };
 
-  return <Modal title={saleType === 'enquiry' ? 'Save an enquiry' : 'Record a sale'} detail={saleType === 'enquiry'
-    ? 'Prepare a quote without recording income, deducting stock or changing customer balances.'
-    : 'Add items, then record payment or leave a balance due.'} onClose={onClose} size="lg">
+  return <Modal title="Record a sale" detail="Add items, then record payment or leave a balance due." onClose={onClose} size="lg">
     <form className="modal-body sale-entry-form" onSubmit={submit}>
       <Field label="Customer or account (optional)" value={customer} onChange={setCustomer} placeholder="Walk-in customer" />
-      <div className="field-hint">A phone number is not required to record a sale.</div>
-
       <div className="sale-type-row">
         <SelectField label="Transaction type" value={saleType} onChange={changeSaleType} options={[
           { value: 'walk_in', label: 'Walk-in sale' },
           { value: 'pay_on_delivery', label: 'Pay on delivery' },
           { value: 'credit', label: 'Customer credit / debt' },
-          { value: 'enquiry', label: 'Enquiry / quote only' },
         ]} />
         <div className="sale-type-explainer">
           {saleType === 'walk_in' && 'Payment is recorded now using the method selected below.'}
           {saleType === 'pay_on_delivery' && 'The sale and stock are recorded now. Payment remains outstanding until delivery.'}
           {saleType === 'credit' && 'Record the sale and stock now. The customer balance remains unpaid.'}
-          {saleType === 'enquiry' && 'Saves a draft quote only. No income, stock movement or receivable is recorded.'}
         </div>
       </div>
 
@@ -416,7 +408,7 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
       <div className="sale-product-results" aria-label="Matching products">
         {productResults.length ? productResults.map(product => {
           const alreadyAdded = items.some(item => item.productId === product.id);
-          const unavailable = saleType !== 'enquiry' && product.quantity <= 0;
+          const unavailable = product.quantity <= 0;
           return <button type="button" className="sale-product-result" key={product.id} onClick={() => addProduct(product)} disabled={unavailable}>
             <span className="sale-product-result-main"><strong>{product.name}</strong><small>{product.sku || product.category} · {numberText(product.quantity)} {product.unit} available</small></span>
             <span className="sale-product-result-price">{money(product.sellingPrice)}</span>
@@ -437,7 +429,7 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
             <div className="sale-quantity-control">
               <button type="button" className="sale-quantity-step" aria-label={'Reduce ' + product.name + ' quantity'} onClick={() => stepQuantity(product.id, -1)} disabled={quantity <= 1}><Minus size={13} /></button>
               <input className="sale-quantity-input" type="number" min={1} step={1} inputMode="numeric" aria-label={product.name + ' quantity'} value={item.quantity} onChange={event => updateQuantity(product.id, event.target.value)} />
-              <button type="button" className="sale-quantity-step" aria-label={'Increase ' + product.name + ' quantity'} onClick={() => stepQuantity(product.id, 1)} disabled={saleType !== 'enquiry' && quantity >= product.quantity}><Plus size={13} /></button>
+              <button type="button" className="sale-quantity-step" aria-label={'Increase ' + product.name + ' quantity'} onClick={() => stepQuantity(product.id, 1)} disabled={quantity >= product.quantity}><Plus size={13} /></button>
             </div>
             <strong className="sale-cart-line-total">{money(product.sellingPrice * quantity)}</strong>
             <button type="button" className="sale-cart-remove" aria-label={'Remove ' + product.name} onClick={() => removeProduct(product.id)}><X size={15} /></button>
@@ -453,23 +445,17 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
             { value: 'mpesa', label: 'M-Pesa received' }, { value: 'cash', label: 'Cash received' },
             { value: 'bank', label: 'Bank transfer received' }, { value: 'card', label: 'Card payment received' },
           ]} />
-          : saleType !== 'enquiry'
-            ? <Field label="Expected payment date" type="date" value={dueDate} onChange={setDueDate} />
-            : <div className="sale-enquiry-note">No payment is requested or recorded for an enquiry.</div>}
+          : <Field label="Expected payment date" type="date" value={dueDate} onChange={setDueDate} />}
       </div>
-      <SelectField label="Recorded through" value={source} onChange={value => setSource(value as Invoice['source'])} options={cloudMode
-        ? [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'manual', label: 'Manual entry' }]
-        : [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'website', label: 'Website' }, { value: 'hesabu', label: 'Hesabu checkout' }, { value: 'manual', label: 'Manual entry' }]} />
-
       <div className="dialog-total">
         <span><span>Items</span><strong>{items.length}</strong></span>
         <span><span>Subtotal</span><strong>{money(subtotal)}</strong></span>
         <span><span>Discount</span><strong>−{money(discountValue)}</strong></span>
-        <span className="dialog-total-final"><span>{saleType === 'enquiry' ? 'Quote total' : saleType === 'walk_in' ? 'Paid now' : 'Amount outstanding'}</span><strong>{money(total)}</strong></span>
+        <span className="dialog-total-final"><span>{saleType === 'walk_in' ? 'Paid now' : 'Amount outstanding'}</span><strong>{money(total)}</strong></span>
       </div>
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={!items.length || total <= 0}><Check size={16} /> {saleType === 'enquiry' ? 'Save enquiry' : 'Post sale'}</Button>
+        <Button type="submit" disabled={!items.length || total <= 0}><Check size={16} /> Post sale</Button>
       </div>
     </form>
   </Modal>;
@@ -487,36 +473,36 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
   const [channel, setChannel] = useState<Exclude<PaymentChannel, 'credit'>>('mpesa');
   const [reference, setReference] = useState('');
   const [idempotencyKey] = useState(() => 'manual-payment:' + makeId('IDEM'));
-  const [demoStep, setDemoStep] = useState<'ready' | 'prompted' | 'approved' | 'declined'>('ready');
   useEffect(() => {
     const selected = outstandingInvoices.find(item => item.id === invoiceId);
     if (selected) {
       setAmount(String(invoiceBalance(selected)));
       setPhone(selected.phone || '');
-      setDemoStep('ready');
     }
   }, [invoiceId]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const value = Number(amount);
-    if (!invoice || value <= 0 || value > invoiceBalance(invoice)) return;
+    if (!cloudMode || !invoice || value <= 0 || value > invoiceBalance(invoice)) return;
     onCreate({
       invoiceId, phone, amount: value, channel,
-      origin: cloudMode ? 'manual' : 'daraja_demo',
+      origin: 'manual',
       reference: reference.trim(),
       idempotencyKey,
     });
   };
   return <Modal
-    title={cloudMode ? 'Record a payment' : 'Request a payment'}
+    title={cloudMode ? 'Record a payment' : 'M-Pesa STK Push · Coming soon'}
     detail={cloudMode
       ? 'Record money already received against an outstanding customer sale. This does not initiate an M-Pesa STK prompt.'
-      : 'Preview the sample payment request and follow-up flow.'}
+      : 'Live payment requests are not connected. This sample workspace cannot send or simulate a payment.'}
     onClose={onClose}
   >
     <form className="modal-body" onSubmit={submit}>
-      {outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
-        {!cloudMode && <div className="demo-notice"><Smartphone size={17} /><span><strong>Sample payment request</strong><small>No real Safaricom request will be sent in this preview.</small></span></div>}
+      {!cloudMode ? <>
+        <div className="demo-notice"><Smartphone size={17} /><span><strong>Coming soon</strong><small>Live Safaricom STK Push and verified payment callbacks are not available. Record real payments only in a connected business workspace.</small></span></div>
+        <div className="modal-footer"><Button variant="ghost" onClick={onClose}>Close</Button></div>
+      </> : outstandingInvoices.length === 0 ? <EmptyState title="No unpaid invoices" body="Create a sale with an outstanding balance before recording a payment." /> : <>
         <SelectField label="Invoice" value={invoiceId} onChange={setInvoiceId} options={outstandingInvoices.map(item => ({
           value: item.id, label: item.number + ' · ' + item.customer + ' · ' + money(invoiceBalance(item)),
         }))} />
@@ -534,29 +520,10 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
           <Field label="Transaction / receipt reference (optional)" value={reference} onChange={setReference} placeholder="e.g. QTX8AB12CD" />
         </>}
         {invoice && <div className="balance-hint"><span>Unpaid invoice balance</span><strong>{money(invoiceBalance(invoice))}</strong></div>}
-        {!cloudMode && invoice && <div className="stk-demo-panel">
-          <div className="stk-demo-heading"><Smartphone size={17} /><span><strong>STK push training simulator</strong><small>Simulates the customer prompt. It never contacts Safaricom or updates this invoice.</small></span></div>
-          {demoStep === 'ready' && <Button variant="outline" block onClick={() => setDemoStep('prompted')} disabled={!phone.trim() || Number(amount) <= 0 || !invoice || Number(amount) > invoiceBalance(invoice)}>Preview simulated STK prompt</Button>}
-          {demoStep === 'prompted' && <div className="stk-demo-phone">
-            <span>HESABU TRAINING SIMULATION</span>
-            <strong>Pay {money(Number(amount) || 0)}?</strong>
-            <small>Simulated request to {phone}. No message was sent to this number.</small>
-            <div><Button size="sm" onClick={() => setDemoStep('approved')}>Simulate approval</Button><Button size="sm" variant="outline" onClick={() => setDemoStep('declined')}>Simulate decline</Button></div>
-          </div>}
-          {demoStep === 'approved' && <div className="stk-demo-result stk-demo-approved"><CheckCircle2 size={16} /><span><strong>Demo payment approved</strong><small>Training result only. No payment, cash balance or invoice was changed.</small></span></div>}
-          {demoStep === 'declined' && <div className="stk-demo-result stk-demo-declined"><AlertTriangle size={16} /><span><strong>Demo payment declined</strong><small>Training result only. No payment record was created.</small></span></div>}
-          {demoStep !== 'ready' && <Button size="sm" variant="ghost" onClick={() => setDemoStep('ready')}>Reset simulation</Button>}
-        </div>}
-        {!cloudMode && <div className="payment-flow-note">
-          <span className="flow-step flow-step-active">1 <small>Request</small></span><span className="flow-line" />
-          <span className="flow-step">2 <small>Customer PIN</small></span><span className="flow-line" />
-          <span className="flow-step">3 <small>Callback</small></span><span className="flow-line" />
-          <span className="flow-step">4 <small>Reconcile</small></span>
-        </div>}
         <div className="modal-footer">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={!invoice || Number(amount) <= 0 || Number(amount) > invoiceBalance(invoice)}>
-            {cloudMode ? 'Save payment' : 'Create sample request'}
+          <Button type="submit" disabled={!cloudMode || !invoice || Number(amount) <= 0 || Number(amount) > invoiceBalance(invoice)}>
+            Save payment
           </Button>
         </div>
       </>}
@@ -776,7 +743,7 @@ function ReceivePurchaseDialog({ order, onClose, onReceive }: {
 function InvoiceDialog({ invoice, onClose, onRequestPayment, cloudMode }: {
   invoice: Invoice; onClose: () => void; onRequestPayment: () => void; cloudMode: boolean;
 }) {
-  return <Modal title={invoice.number} detail={invoice.status === 'draft' ? 'Quote draft. This record does not create a debt or payment.' : 'Invoice record and settlement history.'} onClose={onClose} size="lg">
+  return <Modal title={invoice.number} detail={invoice.status === 'draft' ? 'Saved quote · view-only. Converting a quote into a sale is coming soon.' : 'Invoice record and settlement history.'} onClose={onClose} size="lg">
     <div className="modal-body">
       <div className="invoice-detail-top">
         <div><span className="field-label">{invoice.status === 'draft' ? 'Prepared for' : 'Bill to'}</span><strong>{invoice.customer}</strong><small>{invoice.phone || 'No phone recorded'}</small></div>
@@ -803,7 +770,7 @@ function InvoiceDialog({ invoice, onClose, onRequestPayment, cloudMode }: {
       </div>
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>Close</Button>
-        {invoice.status !== 'draft' && invoiceBalance(invoice) > 0 && <Button onClick={onRequestPayment}><Send size={15} /> {cloudMode ? 'Record payment' : 'Request balance'}</Button>}
+        {invoice.status !== 'draft' && invoiceBalance(invoice) > 0 && <Button onClick={onRequestPayment} disabled={!cloudMode}><Send size={15} /> {cloudMode ? 'Record payment' : 'M-Pesa STK · Coming soon'}</Button>}
       </div>
     </div>
   </Modal>;
@@ -1084,6 +1051,7 @@ function PublicLandingPage({
           <a href="#how-it-works">How it works</a>
           <a href="#businesses">Who it serves</a>
           <a href="#trust">Your records</a>
+          <a href="#answers">FAQs</a>
         </nav>
         <div className="public-header-actions">
           {!appInstalled && <button type="button" className="public-install-action" onClick={onInstall}><Download size={14} /> Install</button>}
@@ -1098,8 +1066,8 @@ function PublicLandingPage({
       <section className="public-hero">
         <div className="public-hero-copy">
           <span className="public-eyebrow">BUSINESS RECORDS, BROUGHT TOGETHER</span>
-          <h1>Know what is happening in your business.</h1>
-          <p>Record sales, payments, stock and expenses in one place. See what came in, what went out and what needs attention.</p>
+          <h1>Sales, stock and cash. One connected business record.</h1>
+          <p>Record what you sell, what customers pay, what you spend and what remains in stock. Hesabu brings the daily numbers together so you can see what needs attention.</p>
           <div className="public-hero-actions">
             <button type="button" className="public-primary-action" onClick={onTryDemo}>Try the interactive demo <ArrowRight size={16} /></button>
             <button type="button" className="public-explore-action" onClick={onCreateAccount}>Start with your business</button>
@@ -1155,6 +1123,16 @@ function PublicLandingPage({
         </div>
       </section>
 
+      <section className="public-faq-section" id="answers">
+        <div className="public-section-intro"><span className="public-eyebrow">CLEAR ANSWERS</span><h2>What Hesabu does today.</h2><p>Know what is available now and where an external connection is still required.</p></div>
+        <div className="public-faq-list">
+          <details><summary>What can I record in Hesabu?</summary><p>Sales, customer payments, expenses, products, stock movements, purchases, supplier payments and customer balances. These records are connected for reporting and follow-up.</p></details>
+          <details><summary>Does Hesabu send M-Pesa STK prompts automatically?</summary><p>No. M-Pesa payments can be recorded manually. Safaricom Daraja STK Push and automatic receipt reconciliation are not connected.</p></details>
+          <details><summary>Can Hesabu issue KRA eTIMS invoices?</summary><p>No. Hesabu is not eTIMS-certified and does not submit tax returns. Do not use Hesabu records as a substitute for a KRA tax invoice.</p></details>
+          <details><summary>Can I work offline?</summary><p>You can open the last saved workspace to review records. New financial and stock changes require an internet connection; offline posting is not enabled.</p></details>
+          <details><summary>Can more than one person use the same business?</summary><p>Yes. Each team member uses their own account and role-based access. Business owners and managers control invitations and access.</p></details>
+        </div>
+      </section>
       <section className="public-trust-section" id="trust">
         <div className="public-trust-mark"><ShieldCheck size={21} /></div>
         <div><span className="public-eyebrow">YOUR BUSINESS, YOUR RECORDS</span><h2>Clear access. Clear records. Clear decisions.</h2><p>Your workspace is private to your business. M-Pesa entries are recorded manually; live STK Push and automatic reconciliation are not yet available. Hesabu is not eTIMS-certified.</p></div>
@@ -1455,7 +1433,7 @@ function FloatingAssistant({
     {panel === 'assistant' && <section className="assistant-drawer" role="dialog" aria-modal="false" aria-label="Hesabu">
       <header className="assistant-drawer-header">
         <span className="assistant-drawer-mark"><HesabuMark /></span>
-        <span><strong>Hesabu</strong><small>Business assistant · {cloudMode ? 'Your saved records' : 'This workspace'}</small></span>
+        <span><strong>Hesabu</strong><small>Business answers · {cloudMode ? 'Your saved records' : 'This workspace'}</small></span>
         <button type="button" className="icon-button" aria-label="Close assistant" onClick={() => setPanel(null)}><X size={18} /></button>
       </header>
       <div className="assistant-drawer-body">
@@ -1485,8 +1463,8 @@ function FloatingAssistant({
         <button type="submit" aria-label="Send question" disabled={!question.trim()}><ArrowUpRight size={18} /></button>
       </form>
       <p className="assistant-drawer-note">{cloudMode
-        ? 'Answers are calculated from saved records. If a figure is missing, add the transaction first.'
-        : 'Answers use saved records and fixed calculations; no figures are invented.'}</p>
+        ? 'Answers use saved records and fixed calculations. This is not a generative AI assistant; add missing transactions before asking again.'
+        : 'Answers use saved records and fixed calculations. This is not a generative AI assistant.'}</p>
     </section>}
     {panel === 'digest' && <section className="assistant-drawer digest-drawer" role="dialog" aria-modal="false" aria-label="Daily WhatsApp digest">
       <header className="assistant-drawer-header">
@@ -1537,8 +1515,8 @@ function FloatingAssistant({
   </>;
 }
 
-function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
-  data: AppData; metrics: ReturnType<typeof getMetrics>; role: TeamRole;
+function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
+  data: AppData; metrics: ReturnType<typeof getMetrics>; cloudMode: boolean; role: TeamRole; allowedModules: ModuleKey[];
   onCreateSale: () => void; onCreateProduct: () => void;
   onNavigate: (section: ModuleKey) => void; onSelectInvoice: (id: string) => void;
   onRecordExpense: () => void; onRecordPayment: () => void; onRecordReceipt: () => void;
@@ -1560,6 +1538,7 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
   ));
   const unsettled = postedInvoices.filter(invoice => invoiceBalance(invoice) > 0)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
+  const businessInsights = buildBusinessInsights(data, today(), allowedModules, role);
 
   type RecentActivity = {
     id: string; title: string; detail: string; time: string;
@@ -1597,15 +1576,15 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
     })) : []),
   ].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 7);
 
-  const quickActions: Array<{ label: string; icon: LucideIcon; run: () => void }> =
+  const quickActions: Array<{ label: string; icon: LucideIcon; run: () => void; disabled?: boolean }> =
     role === 'Owner' || role === 'Manager' ? [
       { label: 'Sale', icon: ArrowUpRight, run: onCreateSale },
       { label: 'Expense', icon: ArrowDownLeft, run: onRecordExpense },
-      { label: 'Payment', icon: Wallet, run: onRecordPayment },
+      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Stock', icon: Package, run: onQuickStock },
     ] : role === 'Sales' ? [
       { label: 'Sale', icon: ArrowUpRight, run: onCreateSale },
-      { label: 'Payment', icon: Wallet, run: onRecordPayment },
+      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Receipt', icon: ArrowDownLeft, run: onRecordReceipt },
       { label: 'Follow up', icon: Receipt, run: () => onNavigate('sales') },
     ] : role === 'Inventory' ? [
@@ -1615,7 +1594,7 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
       { label: 'Suppliers', icon: Truck, run: () => onNavigate('procurement') },
     ] : [
       { label: 'Expense', icon: ArrowDownLeft, run: onRecordExpense },
-      { label: 'Payment', icon: Wallet, run: onRecordPayment },
+      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Receipt', icon: ArrowDownLeft, run: onRecordReceipt },
       { label: 'Reports', icon: BarChart3, run: () => onNavigate('reports') },
     ];
@@ -1638,11 +1617,20 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
       </div>
       <strong className="finance-balance-value">{money(heroValue)}</strong>
       <div className="finance-balance-actions" aria-label="Quick business actions">
-        {quickActions.map(({ label, icon: Icon, run }) => <button type="button" key={label} onClick={run}>
+        {quickActions.map(({ label, icon: Icon, run, disabled }) => <button type="button" key={label} onClick={run} disabled={disabled}>
           <span><Icon size={19} /></span><strong>{label}</strong>
         </button>)}
       </div>
     </section>
+    {businessInsights.length > 0 && <SectionCard title="Business insights" detail="Practical signals calculated from the records saved in this workspace.">
+      <div className="business-insight-list">
+        {businessInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => onNavigate(insight.action)}>
+          <span className="business-insight-mark" aria-hidden="true" />
+          <span className="business-insight-copy"><strong>{insight.title}</strong><small>{insight.detail}</small></span>
+          <span className="business-insight-action">{insight.actionLabel}<ArrowRight size={14} /></span>
+        </button>)}
+      </div>
+    </SectionCard>}
     <SectionCard title="Recent transactions" detail="Money in, money out and the latest business activity." action={<button className="text-link" onClick={() => onNavigate(role === 'Inventory' ? 'procurement' : 'payments')}>See all <ArrowRight size={13} /></button>}>
       {activity.length ? <div className="recent-activity-list">
         {activity.map(item => <button type="button" className="recent-activity-row" key={item.id}
@@ -1719,18 +1707,18 @@ function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
   const totalInvoiced = sum(postedInvoices.map(invoice => invoice.total));
   const totalCollected = sum(data.invoices.map(invoice => invoice.paid));
   return <div className="page-stack">
-    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter, on your website or in Hesabu." actions={<Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button>} />
+    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter or is entered directly in Hesabu." actions={<Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Invoiced" value={money(totalInvoiced)} note="All recorded invoices" icon={Receipt} tone="blue" />
       <MetricCard label="Collected" value={money(totalCollected)} note="Payments confirmed" icon={CheckCircle2} tone="green" />
       <MetricCard label="Outstanding" value={money(totalInvoiced - totalCollected)} note="Customer balances" icon={Clock3} tone="amber" />
-      <MetricCard label="Invoices" value={numberText(postedInvoices.length)} note={data.invoices.filter(invoice => invoice.status === 'draft').length + ' saved enquiries'} icon={FileText} tone="slate" />
+      <MetricCard label="Invoices" value={numberText(postedInvoices.length)} note={data.invoices.filter(invoice => invoice.status === 'draft').length + ' saved quotes · conversion coming soon'} icon={FileText} tone="slate" />
     </div>
     <SectionCard title="Invoice register" detail="Search by invoice number, customer or source.">
       <div className="table-toolbar">
         <div className="table-search"><Search size={15} /><input value={search} onChange={event => onSearch(event.target.value)} placeholder="Search invoices…" /></div>
         <div className="filter-control"><Filter size={14} /><select value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="all">All records</option><option value="draft">Enquiries / quotes</option><option value="paid">Paid</option><option value="partial">Part paid</option><option value="sent">Awaiting payment</option>
+          <option value="all">All records</option><option value="draft">Saved quotes · Coming soon</option><option value="paid">Paid</option><option value="partial">Part paid</option><option value="sent">Awaiting payment</option>
         </select></div>
         <span className="table-count">{list.length} records</span>
       </div>
@@ -1746,9 +1734,9 @@ function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
   </div>;
 }
 
-function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onResolvePayment, onAddReceipt, onMatchReceipt, cloudMode }: {
+function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onAddReceipt, onMatchReceipt, cloudMode }: {
   data: AppData; metrics: ReturnType<typeof getMetrics>; search: string; onSearch: (value: string) => void;
-  onRequestPayment: () => void; onResolvePayment: (id: string, success: boolean) => void;
+  onRequestPayment: () => void;
   onAddReceipt: () => void; onMatchReceipt: (receiptId: string) => void; cloudMode: boolean;
 }) {
   const list = [...data.payments].filter(payment =>
@@ -1761,7 +1749,7 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onRes
   return <div className="page-stack">
     <PageHeader title="Payments" description="See what customers have paid and what still needs your attention." actions={<>
       <Button variant="outline" onClick={onAddReceipt}><Plus size={15} /> Record receipt</Button>
-      <Button onClick={onRequestPayment}><Plus size={15} /> {cloudMode ? 'Record payment' : 'Request payment'}</Button>
+      <Button onClick={onRequestPayment} disabled={!cloudMode}><Plus size={15} /> {cloudMode ? 'Record payment' : 'M-Pesa STK · Coming soon'}</Button>
     </>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Received today" value={money(metrics.collectedToday)} note="Payments recorded today" icon={CircleDollarSign} tone="green" />
@@ -1800,10 +1788,7 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onRes
           <td className="mono-text">{shortRef(payment.reference)}</td><td>{dateTimeLabel(payment.createdAt)}</td>
           <td className="amount-cell">{money(payment.amount)}{(payment.unappliedAmount ?? 0) > 0 && <small className="cell-sub">{money(payment.unappliedAmount ?? 0)} customer credit</small>}</td>
           <td><StatusPill status={payment.status}>{payment.status === 'succeeded' ? 'Received' : payment.status === 'pending' ? 'Awaiting' : payment.status === 'failed' ? 'Unsuccessful' : 'Reversed'}</StatusPill></td>
-          <td>{payment.status === 'pending' ? <div className="row-actions">
-            <Button size="sm" variant="secondary" onClick={() => onResolvePayment(payment.id, true)}>Mark received</Button>
-            <Button size="sm" variant="ghost" onClick={() => onResolvePayment(payment.id, false)}>Mark failed</Button>
-          </div> : <span className="muted-copy">—</span>}</td>
+          <td>{payment.status === 'pending' ? <span className="muted-copy">Provider confirmation · Coming soon</span> : <span className="muted-copy">—</span>}</td>
         </tr>)}
       </DataTable> : <EmptyState title="No payment activity" body="Payments linked to sales will appear here." />}
     </SectionCard>
@@ -2363,77 +2348,11 @@ function ReportsPage({ data, metrics, whatsappNumber, onWhatsAppUnavailable, rol
   </div>;
 }
 
-function EmbeddedCheckoutDemo({ profile, products, onCreateOrder }: {
-  profile: BusinessProfile;
-  products: Product[];
-  onCreateOrder: (input: { productId: string; quantity: number; customer: string; phone: string }) => void;
-}) {
-  const availableProducts = products.filter(product => product.quantity > 0);
-  const [productId, setProductId] = useState(availableProducts[0]?.id || '');
-  const [quantity, setQuantity] = useState('1');
-  const [customer, setCustomer] = useState('Maua Cafe');
-  const [phone, setPhone] = useState('0718 230 011');
-  const product = availableProducts.find(item => item.id === productId);
-  const qty = Math.max(0, Number(quantity) || 0);
-  const total = product ? product.sellingPrice * qty : 0;
-  const invalid = !product || !customer.trim() || !phone.trim() || qty <= 0 || qty > (product?.quantity ?? 0);
-
-  return <div className="embedded-checkout-demo">
-    <div className="embedded-demo-heading">
-      <div>
-        <div className="eyebrow">ONLINE ORDER</div>
-        <h3>Place a sample order</h3>
-        <p>Try the customer ordering experience using this business’s product catalogue.</p>
-      </div>
-      <StatusPill status="delivered">Sample store</StatusPill>
-    </div>
-    <div className="embedded-demo-layout">
-      <div className="embedded-storefront">
-        <div className="embedded-storefront-brand">
-          <div className="embedded-storefront-mark">{profile.name.trim().charAt(0).toUpperCase() || 'S'}</div>
-          <div><strong>{profile.name}</strong><small>Online order</small></div>
-          <span className="secure-label">Sample storefront</span>
-        </div>
-        <div className="embedded-storefront-title">Complete your order</div>
-        <form className="embedded-storefront-form" onSubmit={event => {
-          event.preventDefault();
-          if (!invalid && product) onCreateOrder({ productId, quantity: qty, customer: customer.trim(), phone: phone.trim() });
-        }}>
-          <SelectField label="Product" value={productId} onChange={value => setProductId(value)}
-            options={availableProducts.map(item => ({ value: item.id, label: item.name + ' · ' + money(item.sellingPrice) }))} />
-          <div className="form-grid form-grid-two">
-            <Field label="Quantity" type="number" min={1} step={1} value={quantity} onChange={setQuantity} />
-            <Field label="Customer name" value={customer} onChange={setCustomer} required />
-          </div>
-          <Field label="Customer phone" value={phone} onChange={setPhone} required placeholder="07XX XXX XXX" />
-          <div className="embedded-checkout-total">
-            <div><span>Order total</span><small>{product ? product.name + ' × ' + numberText(qty) : 'Select an in-stock item'}</small></div>
-            <strong>{money(total)}</strong>
-          </div>
-          {product && qty > product.quantity && <div className="validation-note"><AlertTriangle size={14} /> Only {numberText(product.quantity)} units are currently available.</div>}
-          <Button type="submit" block disabled={invalid}>Place sample order</Button>
-          <div className="embedded-checkout-footnote">This is a sample order. It will appear in the Sales register and update the product quantity.</div>
-        </form>
-      </div>
-      <div className="embedded-flow">
-        <div className="embedded-flow-title">One connected business</div>
-        <div className="embedded-flow-step"><span>1</span><div><strong>Easy for customers</strong><small>Choose an item and place an order</small></div></div>
-        <div className="embedded-flow-step"><span>2</span><div><strong>Clear for your team</strong><small>Online orders appear with other sales</small></div></div>
-        <div className="embedded-flow-step"><span>3</span><div><strong>Stock stays current</strong><small>Product quantities update as sales are recorded</small></div></div>
-        <div className="embedded-flow-note">Keep the website you already have. Give the team one place to run the business.</div>
-      </div>
-    </div>
-  </div>;
-}
-
-function SalesChannelsPage({ data, onCreateDemoOrder, cloudMode, onNavigate }: {
+function SalesChannelsPage({ data, onNavigate }: {
   data: AppData;
-  onCreateDemoOrder: (input: { productId: string; quantity: number; customer: string; phone: string }) => void;
-  cloudMode: boolean;
   onNavigate: (section: ModuleKey) => void;
 }) {
   const [tab, setTab] = useState<'overview' | 'customers' | 'store' | 'connections'>('overview');
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [promoProduct, setPromoProduct] = useState(data.products[0]?.id ?? '');
   const [query, setQuery] = useState('');
@@ -2473,15 +2392,14 @@ function SalesChannelsPage({ data, onCreateDemoOrder, cloudMode, onNavigate }: {
     window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(message), '_blank', 'noopener,noreferrer');
   };
   const outstanding = data.invoices.reduce((total, invoice) => total + invoiceBalance(invoice), 0);
-  const onlineOrders = data.invoices.filter(invoice => invoice.source === 'website').length;
   const tabs = [
     { id: 'overview' as const, label: 'Overview' },
     { id: 'customers' as const, label: 'Customers' },
-    { id: 'store' as const, label: 'Online store' },
+    { id: 'store' as const, label: 'Online store · Coming soon' },
     { id: 'connections' as const, label: 'Connections' },
   ];
   return <div className="page-stack business-hub-page">
-    <PageHeader title="Business Hub" description="Bring your customers, sales channels and daily operations together." />
+    <PageHeader title="Business Hub" description="Customer activity, promotions and everyday business follow-up." />
     <div className="business-hub-intro">
       <div><span className="business-hub-eyebrow">YOUR BUSINESS, CONNECTED</span><h2>Turn every conversation into a business record.</h2><p>Manage customer relationships, prepare promotions and see which channels are connected to your Hesabu workspace.</p></div>
       <div className="business-hub-intro-actions"><Button onClick={() => onNavigate('sales')}>Record a sale <ArrowRight size={15} /></Button><Button variant="outline" onClick={() => setTab('connections')}>Manage connections</Button></div>
@@ -2494,7 +2412,7 @@ function SalesChannelsPage({ data, onCreateDemoOrder, cloudMode, onNavigate }: {
         <article><span>Customers recorded</span><strong>{numberText(customerRows.length)}</strong><small>From your existing invoices</small></article>
         <article><span>Outstanding balances</span><strong>{money(outstanding)}</strong><small>Across unpaid customer invoices</small></article>
         <article><span>Products to promote</span><strong>{numberText(data.products.filter(product => product.quantity > 0).length)}</strong><small>With stock available now</small></article>
-        <article><span>Online orders</span><strong>{numberText(onlineOrders)}</strong><small>Orders already marked as website sales</small></article>
+        <article><span>Sales recorded</span><strong>{numberText(data.invoices.filter(invoice => invoice.status !== 'draft').length)}</strong><small>Completed sales in this workspace</small></article>
       </div>
       <div className="business-hub-columns">
         <SectionCard title="Customer relationships" detail="Use purchase history to identify customers who need attention.">
@@ -2514,46 +2432,37 @@ function SalesChannelsPage({ data, onCreateDemoOrder, cloudMode, onNavigate }: {
           </div> : <EmptyState title="Add products before promoting" body="Your product catalogue will power promotions, online listings and stock availability." />}
         </SectionCard>
       </div>
-      <SectionCard title="Your business workflow" detail="One connected record from the first customer enquiry to the final payment.">
+      <SectionCard title="Your operating cycle" detail="Each step uses saved records and returns to the same business workspace.">
         <div className="business-hub-flow">
-          <div><span>01</span><strong>Attract</strong><small>Social posts, referrals and your online catalogue</small></div><div><span>02</span><strong>Talk</strong><small>WhatsApp and customer enquiries</small></div><div><span>03</span><strong>Sell</strong><small>Quotes, orders, invoices and payments</small></div><div><span>04</span><strong>Fulfil</strong><small>Pick, pack, dispatch and deliver</small></div><div><span>05</span><strong>Understand</strong><small>Profit, repeat customers and stock decisions</small></div>
+          <div><span>01</span><strong>Record sale</strong><small>Save the items, quantities, prices and customer balance</small></div><div><span>02</span><strong>Record payment</strong><small>Post money already received by M-Pesa, cash, bank or card</small></div><div><span>03</span><strong>Reconcile</strong><small>Match unallocated receipts to the correct customer sale</small></div><div><span>04</span><strong>Replenish</strong><small>Order stock, receive goods and update supplier balances</small></div><div><span>05</span><strong>Review</strong><small>Use reports, stock cover and outstanding balances to plan the next cycle</small></div>
         </div>
       </SectionCard>
     </>}
-    {tab === 'customers' && <SectionCard title="Customer book" detail="A practical CRM built from your existing customer and invoice records.">
+    {tab === 'customers' && <SectionCard title="Customer book" detail="Customer history and balances built from your existing sales records.">
       <div className="business-hub-toolbar"><label className="business-hub-search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search customers by name or phone"/></label><span>{filteredCustomers.length} customers</span></div>
       {filteredCustomers.length ? <div className="business-hub-table-wrap"><table className="business-hub-table"><thead><tr><th>Customer</th><th>Orders</th><th>Total purchases</th><th>Balance due</th><th>Last order</th><th>Action</th></tr></thead><tbody>{filteredCustomers.map(customer => <tr key={customer.phone || customer.name}><td><strong>{customer.name}</strong><small>{customer.phone || 'No phone recorded'}</small></td><td>{customer.orders}</td><td>{money(customer.spend)}</td><td className={customer.due > 0 ? 'is-due' : ''}>{money(customer.due)}</td><td>{dateLabel(customer.lastOrder)}</td><td><button className="business-hub-link" disabled={!customer.phone} onClick={() => openCustomerWhatsApp(customer.phone, customer.name)}>Follow up on WhatsApp</button></td></tr>)}</tbody></table></div> : <EmptyState title={query ? 'No matching customers' : 'No customer history yet'} body="Record sales with customer names and phone numbers. Hesabu will build this list from your real business records." />}
     </SectionCard>}
-    {tab === 'store' && <>
-      <SectionCard title="Your digital catalogue" detail="A customer-facing catalogue should use the same products and stock balances as your business workspace.">
-        <div className="business-hub-store-head"><div><strong>{data.profile.name}</strong><small>{data.profile.location || 'Business location not added'} · {data.products.length} products</small></div><Button variant="outline" onClick={() => setPreviewOpen(true)}>Preview catalogue <ArrowRight size={15}/></Button></div>
-        {data.products.length ? <div className="business-hub-product-grid">{data.products.slice(0, 8).map(product => <article key={product.id}><div className="business-hub-product-placeholder"><Package size={24}/></div><strong>{product.name}</strong><span>{money(product.sellingPrice)} / {product.unit}</span><small>{product.quantity > 0 ? numberText(product.quantity) + ' ' + product.unit + ' available' : 'Out of stock'}</small></article>)}</div> : <EmptyState title="Your catalogue is empty" body="Add products in Inventory. The catalogue will use those same records instead of maintaining a second list." />}
-        <div className="business-hub-note"><strong>Publishing status: private preview</strong><span>This catalogue preview is inside Hesabu. A public shareable store, checkout, payment verification and automatic stock reservation still need the storefront backend and domain setup.</span></div>
-      </SectionCard>
-      {!cloudMode && <SectionCard title="Sample checkout" detail="Demonstration only. These orders do not reach a real customer or payment provider."><div className="sales-channel-demo-warning">Sample workspace · No live payments or public checkout.</div><EmbeddedCheckoutDemo profile={data.profile} products={data.products} onCreateOrder={onCreateDemoOrder} /></SectionCard>}
-      {previewOpen && <Modal title={data.profile.name + ' · Catalogue preview'} detail="This is a private preview of the products currently in your Hesabu workspace." onClose={() => setPreviewOpen(false)} size="lg">
-        <div className="business-hub-catalogue-modal"><p>{data.profile.location || 'Shop online or contact the business to order.'}</p>{data.products.map(product => <div key={product.id}><span className="business-hub-product-placeholder"><Package size={19}/></span><span><strong>{product.name}</strong><small>{product.quantity > 0 ? 'Available' : 'Out of stock'}</small></span><strong>{money(product.sellingPrice)}</strong></div>)}</div>
-        <div className="modal-footer"><Button variant="outline" onClick={() => setPreviewOpen(false)}>Close preview</Button></div>
-      </Modal>}
-    </>}
+    {tab === 'store' && <SectionCard title="Online store · Coming soon" detail="Public customer ordering is not enabled yet. No sample checkout or simulated order is available here.">
+      <div className="business-hub-note">
+        <strong>Not available for live orders</strong>
+        <span>A public catalogue, customer checkout, verified payment flow, stock reservation and delivery hand-off must be connected before customers can place orders.</span>
+      </div>
+      <div className="inline-form-actions">
+        <Button variant="outline" onClick={() => onNavigate('inventory')}>Manage products <ArrowRight size={14} /></Button>
+        <Button variant="ghost" onClick={() => setTab('overview')}>Back to Business Hub</Button>
+      </div>
+    </SectionCard>}
     {tab === 'connections' && <>
       <SectionCard title="Connected business tools" detail="Only services that have completed authorization and verification should show as connected.">
         <div className="business-hub-connections">
           <article className="is-connected"><div className="business-hub-connection-icon"><Activity size={20}/></div><div><strong>Hesabu business records</strong><small>Sales, products, customers, invoices, purchases and balances</small></div><span className="business-hub-connection-status">Connected</span></article>
-          <article><div className="business-hub-connection-icon"><MessageCircle size={20}/></div><div><strong>WhatsApp</strong><small>Click-to-chat links are available. Automated messaging and inbound sync need WhatsApp Business Platform setup.</small></div><span className="business-hub-connection-status is-limited">Basic sharing</span></article>
-          <article><div className="business-hub-connection-icon"><Globe size={20}/></div><div><strong>Facebook & Instagram</strong><small>Page authorization, publishing permissions and messaging webhooks are not configured.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
-          <article><div className="business-hub-connection-icon"><Wallet size={20}/></div><div><strong>M-Pesa Daraja</strong><small>Manual M-Pesa receipt recording is available. STK Push and verified callbacks are not connected.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
-          <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Orders can be managed internally; courier API tracking and proof of delivery are not connected.</small></div><span className="business-hub-connection-status is-off">Not connected</span></article>
+          <article><div className="business-hub-connection-icon"><MessageCircle size={20}/></div><div><strong>WhatsApp</strong><small>Click-to-chat links are available. Automated messaging and inbound sync are coming soon.</small></div><span className="business-hub-connection-status is-limited">Basic sharing</span></article>
+          <article><div className="business-hub-connection-icon"><Globe size={20}/></div><div><strong>Facebook & Instagram</strong><small>Publishing and message sync are coming soon; no account is connected.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
+          <article><div className="business-hub-connection-icon"><Wallet size={20}/></div><div><strong>M-Pesa Daraja</strong><small>Manual payment recording is available. STK Push and automatic verification are coming soon.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
+          <article><div className="business-hub-connection-icon"><Truck size={20}/></div><div><strong>Delivery providers</strong><small>Courier tracking and proof of delivery are coming soon.</small></div><span className="business-hub-connection-status is-off">Coming soon</span></article>
         </div>
       </SectionCard>
-      <SectionCard title="What is required to activate integrations" detail="Each connection must be authorized by the business owner and verified server-side.">
-        <div className="business-hub-requirements">
-          <div><strong>WhatsApp Business Platform</strong><small>Meta Business Portfolio, WhatsApp Business Account, verified phone number, permanent/system-user token, phone-number ID, webhook URL and approved templates where required.</small></div>
-          <div><strong>Facebook and Instagram</strong><small>Meta developer app, business-owned Page and Instagram professional account, OAuth redirect, approved permissions, webhook subscriptions and app review where required.</small></div>
-          <div><strong>M-Pesa Daraja</strong><small>Safaricom developer app, consumer key/secret, shortcode, passkey, callback URL and production approval. Secrets must stay on the server.</small></div>
-          <div><strong>Online store and delivery</strong><small>Public storefront domain, order API, signed webhooks, idempotency keys, stock reservation rules and delivery partner credentials.</small></div>
-        </div>
-      </SectionCard>
+
     </>}
   </div>;
 }
@@ -2599,6 +2508,10 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [memberRole, setMemberRole] = useState<TeamRole>('Sales');
+  useEffect(() => {
+    setForm(profile);
+    setSaved(false);
+  }, [profile]);
   const update = (key: keyof BusinessProfile, value: string) => {
     setSaved(false); setForm(current => ({ ...current, [key]: value }));
   };
@@ -2617,16 +2530,14 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
     setMemberName(''); setMemberEmail(''); setMemberRole('Sales'); setShowAdd(false);
   };
   return <div className="page-stack">
-    <PageHeader title={cloudMode ? 'Business settings' : 'Team & settings'} description={cloudMode
-      ? 'Manage your business details and account preferences.'
-      : 'Manage your business details and the people responsible for daily operations.'} />
-    <SectionCard title="Business administration" detail="Business identity and team responsibilities.">
+    <PageHeader title="Business settings" description="Business details, team access and preferences." />
+    <SectionCard title="Business settings">
       <div className="section-tabs">
         <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>Business profile</button>
-        <button className={tab === 'team' ? 'active' : ''} onClick={() => setTab('team')}>Team <span>{teamMembers.length}</span></button>
+        <button className={tab === 'team' ? 'active' : ''} disabled={!cloudMode} onClick={() => cloudMode && setTab('team')}>{cloudMode ? <>Team <span>{teamMembers.length}</span></> : 'Team · Coming soon'}</button>
         <button className={tab === 'preferences' ? 'active' : ''} onClick={() => setTab('preferences')}>Preferences</button>
       </div>
-      {tab === 'profile' ? <form className="settings-form" onSubmit={event => {
+      {tab === 'team' && !cloudMode ? <div className="empty-state"><strong>Team access is available with a connected business account.</strong><p>Create a Hesabu account to invite staff, assign responsibilities and manage access.</p></div> : tab === 'profile' ? <form className="settings-form" onSubmit={event => {
         event.preventDefault(); onSave(form); if (!cloudMode) setSaved(true);
       }}>
         <div className="form-grid form-grid-two">
@@ -2644,7 +2555,7 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
         <div className="settings-form-footer">{saved && <span className="saved-inline"><CheckCircle2 size={14} /> Saved</span>}<Button type="submit">Save changes</Button></div>
       </form> : tab === 'team' ? <>
         <div className="team-header-row">
-          <div><strong>{teamMembers.filter(member => member.status === 'active').length} active team members</strong><p>Each person signs in with their own account. Permissions are enforced by the database.</p></div>
+          <div><strong>{teamMembers.filter(member => member.status === 'active').length} active team members</strong><p>Invite staff with their own sign-in.</p></div>
           {canManageTeam && <Button onClick={() => setShowAdd(value => !value)}><Plus size={15} /> Invite member</Button>}
         </div>
         {showAdd && <form className="team-invite-form" onSubmit={submitMember}>
@@ -2659,12 +2570,9 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
             ]} />
             <div className="team-role-description"><strong>{memberRole}</strong><span>{roleDescriptions[memberRole]}</span></div>
           </div>
-          <p className="team-invite-explainer">A single-use invitation link will be copied for sharing. The recipient must sign in or create an account with this email address to gain access. Links expire after seven days.</p>
+          <p className="team-invite-explainer">The invitation expires in 7 days. The recipient must use this email address to join.</p>
           <div className="inline-form-actions"><Button variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button><Button type="submit" disabled={!memberName.trim() || !memberEmail.trim()}>Create invitation</Button></div>
         </form>}
-        <div className="team-role-grid">
-          {(Object.keys(roleDescriptions) as TeamRole[]).filter(role => role !== 'Owner').map(role => <div key={role}><strong>{role}</strong><span>{roleDescriptions[role]}</span></div>)}
-        </div>
         <DataTable headers={['Team member', 'Responsibility', 'Status', '']}>
           {teamMembers.map(member => {
             const canManageMember = canManageTeam && member.role !== 'Owner' && (canAssignManager || member.role !== 'Manager');
@@ -2701,21 +2609,18 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
         </section>
         {demoMode
           ? <section className="preference-block">
-              <div><strong>External integrations</strong><p>Live M-Pesa requests, automatic reconciliation and external WhatsApp messages are not available in this sample workspace.</p></div>
-              <div className="demo-integration-note">You can explore the payment-request simulator and reports using sample records. Nothing is sent to Safaricom or WhatsApp.</div>
+              <div><strong>Integrations</strong><p>M-Pesa STK Push and automatic WhatsApp delivery are coming soon.</p></div>
               <div className="inline-form-actions"><Button variant="outline" onClick={onOpenReports}>Open daily digest</Button></div>
             </section>
           : <section className="preference-block">
-              <div><strong>WhatsApp daily digest</strong><p>Choose the number that should receive the prepared daily summary. Hesabu opens the chat for you to review and send.</p></div>
+              <div><strong>Daily summary</strong><p>Choose where Hesabu should open your prepared summary in WhatsApp.</p><small className="field-hint">Automatic scheduled delivery · Coming soon</small></div>
               <Field label="WhatsApp destination" value={whatsappNumber} onChange={onWhatsAppNumberChange} placeholder="2547XXXXXXXX" hint="Use country code, e.g. 254712345678. You can also enter a Kenyan number beginning with 07 or 01." />
               <div className="inline-form-actions">
                 <Button size="sm" variant="outline" disabled={!form.phone.trim()} onClick={() => onWhatsAppNumberChange(form.phone)}>
                   Use business phone{form.phone.trim() ? ' · ' + form.phone.trim() : ''}
                 </Button>
               </div>
-              <div className="whatsapp-connection-note"><MessageCircle size={16} /><span>{cloudMode
-                ? 'Hesabu prepares the summary from saved business records and opens WhatsApp for you to review and send. Automatic scheduled delivery is not connected.'
-                : 'Click-to-chat is available in this preview. Automatic scheduled messages and attachments need the WhatsApp Business API connected on a secure server.'}</span></div>
+              <div className="whatsapp-connection-note"><MessageCircle size={16} /><span>Hesabu opens WhatsApp with the summary. Review it and press Send.</span></div>
               <div className="inline-form-actions">
                 {cloudMode && <Button variant="outline" onClick={onSaveWhatsApp}>Save destination</Button>}
                 <Button variant="outline" onClick={onOpenReports}>Open daily digest</Button>
@@ -2858,11 +2763,14 @@ function App() {
     user: SupabaseUser;
     business: { id: string; name: string; industry: string | null };
   } | null>(null);
+  const [availableWorkspaces, setAvailableWorkspaces] = useState<Array<Awaited<ReturnType<typeof listMyBusinesses>>[number]>>([]);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [cloudRestoring, setCloudRestoring] = useState(true);
   const [cloudWorkspaceReady, setCloudWorkspaceReady] = useState(false);
   const [cloudWorkspaceLoading, setCloudWorkspaceLoading] = useState(false);
   const [cloudWorkspaceError, setCloudWorkspaceError] = useState('');
   const [offlineMode, setOfflineMode] = useState(!navigator.onLine);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState('');
   const [showAuthScreen, setShowAuthScreen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'signin' | 'signup' | 'reset'>('signin');
@@ -2957,6 +2865,7 @@ function App() {
       if (recovery) { setAuthInitialMode('reset'); setShowAuthScreen(true); return; }
       const result = await restoreCloudSession();
       if (!active) return;
+      if (result) setAvailableWorkspaces(result.memberships.filter(item => item.businesses?.id));
       const token = readPendingTeamInvitation();
       if (!result) {
         if (token) {
@@ -2972,6 +2881,7 @@ function App() {
         clearPendingTeamInvitation();
         setPendingInviteToken(null);
         const memberships = await listMyBusinesses();
+        setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
         const invited = memberships.find(item => item.business_id === businessId && item.businesses?.id);
         if (!invited?.businesses) throw new Error('The invitation was accepted but the business could not be loaded.');
         setCloudAccount({ user: result.user, business: { id: invited.businesses.id, name: invited.businesses.name, industry: invited.businesses.industry } });
@@ -2985,6 +2895,10 @@ function App() {
         if (pending) {
           const businessId = await createBusiness(pending);
           await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: pending.whatsappDigestEnabled, whatsappRecipientPhone: pending.whatsappRecipientPhone });
+          setAvailableWorkspaces([{
+            business_id: businessId, role: 'owner', status: 'active',
+            businesses: { id: businessId, name: pending.businessName, industry: pending.industry || null },
+          }]);
           clearPendingOnboarding();
           setWhatsAppNumber(pending.whatsappRecipientPhone);
           setCloudAccount({ user: result.user, business: { id: businessId, name: pending.businessName, industry: pending.industry || null } });
@@ -3006,8 +2920,8 @@ function App() {
   const reloadCloudWorkspace = async (): Promise<boolean> => {
     if (!cloudAccount) return false;
     if (!navigator.onLine) {
-      const cached = (() => { try { return JSON.parse(localStorage.getItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id) || 'null') as { data?: AppData; whatsappNumber?: string } | null; } catch { return null; } })();
-      if (cached?.data) { setData(cached.data); setWhatsAppNumber(cached.whatsappNumber || ''); setCloudWorkspaceReady(true); setOfflineMode(true); return true; }
+      const cached = (() => { try { return JSON.parse(localStorage.getItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id) || 'null') as { savedAt?: string; data?: AppData; whatsappNumber?: string } | null; } catch { return null; } })();
+      if (cached?.data) { setLastSyncedAt(cached.savedAt || null); setData(cached.data); setWhatsAppNumber(cached.whatsappNumber || ''); setCloudWorkspaceReady(true); setOfflineMode(true); return true; }
       setCloudWorkspaceError('This workspace has not been saved on this device yet. Connect to the internet to load it.');
       setCloudWorkspaceReady(false);
       return false;
@@ -3020,7 +2934,9 @@ function App() {
         getBusinessSettings(cloudAccount.business.id),
       ]);
       setData(workspace);
-      try { localStorage.setItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id, JSON.stringify({ savedAt: new Date().toISOString(), data: workspace, whatsappNumber: settings.whatsapp_recipient_phone || '' })); } catch { /* Storage quota must not block live workspace use. */ }
+      const savedAt = new Date().toISOString();
+      setLastSyncedAt(savedAt);
+      try { localStorage.setItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id, JSON.stringify({ savedAt, data: workspace, whatsappNumber: settings.whatsapp_recipient_phone || '' })); } catch { /* Storage quota must not block live workspace use. */ }
       setOfflineMode(false);
       setWhatsAppNumber(settings.whatsapp_recipient_phone || workspace.profile.phone || '');
       const currentMember = workspace.teamMembers.find(member => member.id === cloudAccount.user.id);
@@ -3033,6 +2949,7 @@ function App() {
         catch { return null; }
       })();
       if (!navigator.onLine && cached?.data) {
+        setLastSyncedAt(cached.savedAt || null);
         setData(cached.data);
         setWhatsAppNumber(cached.whatsappNumber || '');
         setCloudWorkspaceReady(true);
@@ -3052,11 +2969,12 @@ function App() {
     if (!cloudAccount) return;
     // Render the last verified workspace immediately on repeat visits while
     // the latest cloud records refresh in the background.
-    let cached: { data?: AppData; whatsappNumber?: string } | null = null;
+    let cached: { savedAt?: string; data?: AppData; whatsappNumber?: string } | null = null;
     try {
       cached = JSON.parse(localStorage.getItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id) || 'null');
     } catch { cached = null; }
     if (cached?.data) {
+      setLastSyncedAt(cached.savedAt || null);
       setData(cached.data);
       setWhatsAppNumber(cached.whatsappNumber || '');
       const member = cached.data.teamMembers.find(item => item.id === cloudAccount.user.id);
@@ -3071,6 +2989,14 @@ function App() {
     // The business ID changes only when a user enters a different cloud workspace.
   }, [cloudAccount?.business.id]);
 
+  useEffect(() => {
+    if (!cloudAccount) { setAvailableWorkspaces([]); return; }
+    let active = true;
+    void listMyBusinesses().then(memberships => { if (active) setAvailableWorkspaces(memberships.filter(item => item.businesses?.id)); })
+      .catch(() => { /* Keep the restored membership list available offline. */ });
+    return () => { active = false; };
+  }, [cloudAccount?.user.id, cloudAccount?.business.id]);
+
   const handleCloudSignIn = async (email: string, password: string) => {
     const session = await signInWithPassword(email, password);
     const token = readPendingTeamInvitation();
@@ -3079,6 +3005,7 @@ function App() {
       clearPendingTeamInvitation();
       setPendingInviteToken(null);
       const memberships = await listMyBusinesses();
+      setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
       const invited = memberships.find(item => item.business_id === businessId && item.businesses?.id);
       if (!invited?.businesses) throw new Error('The invitation was accepted but the business could not be loaded.');
       setCloudAccount({ user: session.user, business: { id: invited.businesses.id, name: invited.businesses.name, industry: invited.businesses.industry } });
@@ -3087,12 +3014,17 @@ function App() {
       return;
     }
     const memberships = await listMyBusinesses();
+    setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
     const membership = memberships.find(item => item.businesses?.id);
     if (!membership?.businesses) {
       const pending = readPendingOnboarding(session.user.email || email, session.user.user_metadata);
       if (!pending) throw new Error('Your sign-in was accepted, but this account has no business workspace yet. Complete the business setup on the device where you created the account.');
       const businessId = await createBusiness(pending);
       await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: pending.whatsappDigestEnabled, whatsappRecipientPhone: pending.whatsappRecipientPhone });
+      setAvailableWorkspaces([{
+        business_id: businessId, role: 'owner', status: 'active',
+        businesses: { id: businessId, name: pending.businessName, industry: pending.industry || null },
+      }]);
       clearPendingOnboarding();
       setWhatsAppNumber(pending.whatsappRecipientPhone);
       setCloudAccount({ user: session.user, business: { id: businessId, name: pending.businessName, industry: pending.industry || null } });
@@ -3119,6 +3051,7 @@ function App() {
       clearPendingTeamInvitation();
       setPendingInviteToken(null);
       const memberships = await listMyBusinesses();
+      setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
       const invited = memberships.find(item => item.business_id === businessId && item.businesses?.id);
       if (!invited?.businesses) throw new Error('The invitation was accepted but the business could not be loaded.');
       setCloudAccount({ user: result.session.user, business: { id: invited.businesses.id, name: invited.businesses.name, industry: invited.businesses.industry } });
@@ -3126,6 +3059,7 @@ function App() {
       // Duplicate-signup recovery may have authenticated an existing account.
       // Reuse its workspace instead of creating a second business.
       const memberships = await listMyBusinesses();
+      setAvailableWorkspaces(memberships.filter(item => item.businesses?.id));
       const existingMembership = memberships.find(item => item.businesses?.id);
       if (existingMembership?.businesses) {
         clearPendingOnboarding();
@@ -3143,6 +3077,10 @@ function App() {
         savePendingOnboarding(input);
         const businessId = await createBusiness(input);
         await saveBusinessPreferences({ businessId, aiAssistantEnabled: false, whatsappDigestEnabled: input.whatsappDigestEnabled, whatsappRecipientPhone: input.whatsappRecipientPhone });
+        setAvailableWorkspaces([{
+          business_id: businessId, role: 'owner', status: 'active',
+          businesses: { id: businessId, name: input.businessName, industry: input.industry || null },
+        }]);
         clearPendingOnboarding();
         setWhatsAppNumber(input.whatsappRecipientPhone);
         setCloudAccount({ user: result.session.user, business: { id: businessId, name: input.businessName, industry: input.industry || null } });
@@ -3158,6 +3096,9 @@ function App() {
   const handleCloudSignOut = async () => {
     await signOut();
     setCloudAccount(null);
+    setAvailableWorkspaces([]);
+    setWorkspaceMenuOpen(false);
+    setLastSyncedAt(null);
     setCloudWorkspaceReady(false);
     setCloudWorkspaceError('');
     setAuthNotice('');
@@ -3192,6 +3133,13 @@ function App() {
 
   const notify = (title: string, detail?: string) => setNotice({ title, detail });
   const closeNotice = () => setNotice(null);
+  const switchWorkspace = (membership: Awaited<ReturnType<typeof listMyBusinesses>>[number]) => {
+    const business = membership.businesses;
+    if (!business?.id || !cloudAccount || business.id === cloudAccount.business.id) { setWorkspaceMenuOpen(false); return; }
+    setWorkspaceMenuOpen(false); setProfileMenuOpen(false); setCloudWorkspaceReady(false); setCloudWorkspaceError('');
+    setDialog(null); setSelectedInvoiceId(null); setSearch(''); setActive('overview'); setActiveMemberId('');
+    setCloudAccount(current => current ? { ...current, business: { id: business.id, name: business.name, industry: business.industry } } : current);
+  };
   const handleInstallApp = async () => {
     if (appInstalled) return;
     if (!installPrompt) {
@@ -3394,56 +3342,17 @@ function App() {
   };
 
 
-  const createWebsiteOrder = (input: { productId: string; quantity: number; customer: string; phone: string }) => {
-    const invoiceId = createInvoice({
-      customer: input.customer,
-      phone: input.phone,
-      dueDate: addDays(today(), 7),
-      discount: 0,
-      channel: 'credit',
-      saleType: 'pay_on_delivery',
-      items: [{ productId: input.productId, quantity: input.quantity }],
-      source: 'website',
-    });
-    if (invoiceId) setSelectedInvoiceId(invoiceId);
-  };
-
-
   const createPaymentRequest = (input: NewPaymentInput) => {
-    if (cloudAccount) {
-      void runCloudMutation(() => postCloudPayment(cloudAccount.business.id, {
-        invoiceId: input.invoiceId,
-        amount: input.amount,
-        channel: input.channel as Exclude<PaymentChannel, 'credit'>,
-        phone: input.phone,
-        reference: input.reference || '',
-        idempotencyKey: input.idempotencyKey || 'manual-payment:' + makeId('IDEM'),
-        note: 'Manually recorded payment received',
-      }), 'Payment recorded', 'The payment, invoice balance and ledger entries are saved to your business.');
-      return;
-    }
-    const invoice = data.invoices.find(item => item.id === input.invoiceId);
-    if (!invoice || invoice.status === 'draft') return;
-    const payment: Payment = {
-      id: makeId('PAY'), invoiceId: invoice.id, invoiceNumber: invoice.number,
-      customer: invoice.customer, phone: input.phone, amount: input.amount,
-      channel: input.channel, status: 'pending',
-      reference: 'STK-' + makeId('REQ').replaceAll('-', ''),
-      createdAt: new Date().toISOString(), origin: 'daraja_demo',
-      note: 'Local simulation only — no real Safaricom request was sent.',
-    };
-    setData(current => ({
-      ...current,
-      payments: [payment, ...current.payments],
-      events: [{
-        id: makeId('EVT'), time: new Date().toISOString(), type: 'payment.requested',
-        source: 'Daraja simulator', status: 'pending', reference: payment.reference,
-        detail: 'A simulated STK prompt is awaiting a customer decision',
-      }, ...current.events],
-    }));
-    setDialog(null);
-    setActive('payments');
-    notify('Payment request created', 'The payment is pending. Use Approve or Fail in the register to simulate the callback.');
+    if (!cloudAccount) return;
+    void runCloudMutation(() => postCloudPayment(cloudAccount.business.id, {
+      invoiceId: input.invoiceId,
+      amount: input.amount,
+      channel: input.channel as Exclude<PaymentChannel, 'credit'>,
+      phone: input.phone,
+      reference: input.reference || '',
+      idempotencyKey: input.idempotencyKey || 'manual-payment:' + makeId('IDEM'),
+      note: 'Manually recorded payment received',
+    }), 'Payment recorded', 'The payment, invoice balance and ledger entries are saved to your business.');
   };
 
   const addUnmatchedReceipt = (input: NewUnmatchedReceiptInput) => {
@@ -3537,77 +3446,6 @@ function App() {
     setDialog(null);
     notify('Receipt allocated', money(appliedAmount) + ' applied to ' + invoice.number +
       (unappliedAmount > 0 ? '; ' + money(unappliedAmount) + ' recorded as customer credit.' : '.'));
-  };
-
-  const resolvePayment = (paymentId: string, success: boolean) => {
-    if (cloudAccount) {
-      notify('Payment confirmation is provider-controlled', 'Hesabu does not simulate payment callbacks in a real business. Record an already received payment or connect the Daraja API.');
-      return;
-    }
-    const payment = data.payments.find(item => item.id === paymentId);
-    if (!payment || payment.status !== 'pending') return;
-    const invoice = data.invoices.find(item => item.id === payment.invoiceId);
-    if (success && !invoice) {
-      notify('Payment could not be matched', 'The source invoice no longer exists. Review this request manually.');
-      return;
-    }
-    const now = new Date().toISOString();
-    const cashAccount = payment.channel === 'mpesa' ? 'M-Pesa clearing'
-      : payment.channel === 'cash' ? 'Cash on hand'
-      : payment.channel === 'bank' ? 'Bank account' : 'Card clearing';
-    const appliedAmount = success && invoice ? Math.min(payment.amount, invoiceBalance(invoice)) : 0;
-    const unappliedAmount = success ? Math.max(0, payment.amount - appliedAmount) : 0;
-    const receiptReference = success ? 'RCP' + Math.random().toString(36).slice(2, 9).toUpperCase() : payment.reference;
-    let next: AppData = {
-      ...data,
-      payments: data.payments.map(item => item.id === paymentId ? {
-        ...item, status: success ? 'succeeded' : 'failed', confirmedAt: success ? now : undefined,
-        appliedAmount, unappliedAmount,
-        note: success
-          ? unappliedAmount > 0
-            ? 'Payment confirmed. ' + money(unappliedAmount) + ' retained as customer credit.'
-            : 'Simulated callback result received and matched to the invoice.'
-          : 'Simulated customer cancellation or failed request.',
-        reference: receiptReference,
-      } : item),
-      events: [{
-        id: makeId('EVT'), time: now, type: success ? 'payment.confirmed' : 'payment.failed',
-        source: 'Daraja simulator', status: success ? 'delivered' : 'failed',
-        reference: receiptReference,
-        detail: success ? money(appliedAmount) + ' applied to ' + payment.invoiceNumber +
-          (unappliedAmount > 0 ? '; ' + money(unappliedAmount) + ' retained as customer credit' : '')
-          : 'No successful payment was confirmed',
-      }, ...data.events],
-    };
-    if (success && invoice) {
-      const { appliedAmount, unappliedAmount, newPaid: paid } = allocateIncomingPayment(invoice.total, invoice.paid, payment.amount);
-      const paymentJournal = [
-        ...buildJournalPair({
-          journalId: makeId('JRN'), date: today(), debitAccount: cashAccount,
-          creditAccount: 'Accounts receivable', amount: appliedAmount,
-          description: 'Payment matched · ' + payment.invoiceNumber, reference: receiptReference,
-        }),
-        ...buildJournalPair({
-          journalId: makeId('JRN'), date: today(), debitAccount: cashAccount,
-          creditAccount: 'Customer advances', amount: unappliedAmount,
-          description: 'Unapplied customer receipt · ' + payment.invoiceNumber, reference: receiptReference,
-        }),
-      ];
-      next = {
-        ...next,
-        invoices: next.invoices.map(item => item.id === invoice.id ? {
-          ...item, paid, status: paid >= item.total ? 'paid' : 'partial',
-        } : item),
-        journal: [...next.journal, ...paymentJournal],
-      };
-    }
-    setData(next);
-    notify(success ? 'Payment confirmed' : 'Payment marked as failed',
-      success
-        ? unappliedAmount > 0
-          ? money(appliedAmount) + ' applied to the invoice; ' + money(unappliedAmount) + ' retained as customer credit.'
-          : 'The invoice balance and ledger have been updated.'
-        : 'The invoice remains unpaid.');
   };
 
   const createExpense = (input: { category: string; description: string; amount: number; channel: 'cash' | 'mpesa' | 'bank' }) => {
@@ -3897,11 +3735,8 @@ function App() {
         return false;
       }
     }
-    if (data.teamMembers.some(member => member.email.toLowerCase() === input.email.toLowerCase())) { notify('This email is already on the team'); return false; }
-    const member: TeamMember = { id: makeId('TEAM'), ...input, status: 'active' };
-    setData(current => ({ ...current, teamMembers: [...current.teamMembers, member] }));
-    notify('Team member added', input.name + ' has been added to this local workspace.');
-    return true;
+    notify('Team access is available after creating a connected business account.');
+    return false;
   };
 
   const updateTeamMember = async (id: string, patch: Partial<TeamMember>) => {
@@ -3920,7 +3755,7 @@ function App() {
       }
       return;
     }
-    setData(current => ({ ...current, teamMembers: current.teamMembers.map(member => member.id === id && member.role !== 'Owner' ? { ...member, ...patch } : member) }));
+    notify('Team access requires a connected business account. No changes were made.');
   };
 
   const revokeTeamInvitation = async (id: string) => {
@@ -3982,10 +3817,21 @@ function App() {
         {!sidebarCollapsed && <div className="brand-text"><strong>hesabu<span>.</span></strong><small>BUSINESS WORKSPACE</small></div>}
         <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(value => !value)} aria-label="Collapse navigation"><PanelLeftClose size={16} /></button>
       </div>
-      <button className="workspace-switcher" onClick={() => navigate('overview')}>
-        <span className="workspace-avatar"><Store size={15} /></span>
-        {!sidebarCollapsed && <><span className="workspace-name"><strong>{data.profile.name}</strong><small>{data.profile.industry}</small></span><ChevronDown size={14} /></>}
-      </button>
+      <div className="workspace-switcher-wrap">
+        <button type="button" className="workspace-switcher" onClick={() => availableWorkspaces.length > 1 ? setWorkspaceMenuOpen(open => !open) : navigate('overview')} aria-haspopup={availableWorkspaces.length > 1 ? 'menu' : undefined} aria-expanded={availableWorkspaces.length > 1 ? workspaceMenuOpen : undefined} title={availableWorkspaces.length > 1 ? 'Switch business workspace' : data.profile.name}>
+          <span className="workspace-avatar"><Store size={15} /></span>
+          {!sidebarCollapsed && <><span className="workspace-name"><strong>{data.profile.name}</strong><small>{availableWorkspaces.length > 1 ? availableWorkspaces.length + ' business workspaces' : data.profile.industry}</small></span><ChevronDown size={14} /></>}
+        </button>
+        {workspaceMenuOpen && availableWorkspaces.length > 1 && <div className={'workspace-switcher-menu ' + (sidebarCollapsed ? 'is-collapsed' : '')} role="menu" aria-label="Choose a business workspace">
+          <div className="workspace-switcher-menu-title">YOUR BUSINESSES</div>
+          {availableWorkspaces.filter(item => item.businesses?.id).map(item => {
+            const business = item.businesses!; const selected = business.id === cloudAccount?.business.id;
+            return <button type="button" role="menuitem" key={business.id} className={selected ? 'is-selected' : ''} disabled={selected} onClick={() => switchWorkspace(item)}>
+              <span><strong>{business.name}</strong><small>{business.industry || 'Business workspace'} · {item.role}</small></span>{selected && <Check size={16} />}
+            </button>;
+          })}
+        </div>}
+      </div>
       <nav className="sidebar-nav">
         {visibleNavGroups.map(group => <div className="nav-group" key={group.title}>
           {!sidebarCollapsed && <div className="nav-group-label">{group.title}</div>}
@@ -4056,15 +3902,15 @@ function App() {
             <Button size="sm" onClick={openAccountCreation}>Use Hesabu for my business <ArrowRight size={13} /></Button>
           </div>
         </div>}
-        {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re offline.</strong> You can still view your saved records. Connect to the internet to record new sales, payments or stock changes.</span></div>}
-        {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
+        {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re viewing saved records.</strong> {lastSyncedAt ? 'Last synced ' + dateTimeLabel(lastSyncedAt) + '. ' : 'The last sync time is unavailable. '}New sales, payments and stock changes are paused until you reconnect. Nothing is posted offline.</span></div>}
+        {active === 'overview' && <OverviewPage data={data} metrics={metrics} cloudMode={Boolean(cloudAccount)} role={activeMember?.role ?? 'Owner'} allowedModules={allowedModules} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
-        {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onResolvePayment={resolvePayment} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
+        {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
         {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
         {active === 'accounts' && <AccountsPage data={data} metrics={metrics} />}
         {active === 'reports' && <ReportsPage data={data} metrics={metrics} whatsappNumber={whatsappNumber} onWhatsAppUnavailable={requestWhatsAppDestination} role={activeMember?.role ?? 'Owner'} demoMode={demoMode} />}
-        {active === 'integrations' && <SalesChannelsPage data={data} onCreateDemoOrder={createWebsiteOrder} cloudMode={Boolean(cloudAccount)} onNavigate={navigate} />}
+        {active === 'integrations' && <SalesChannelsPage data={data} onNavigate={navigate} />}
         {active === 'settings' && <SettingsPage profile={data.profile} teamMembers={data.teamMembers} teamInvitations={data.teamInvitations ?? []} onSave={saveProfile} onAddMember={addTeamMember} onUpdateMember={updateTeamMember} onRevokeInvitation={revokeTeamInvitation} onCopyInvitation={copyTeamInvitation} canManageTeam={activeMember?.role === 'Owner' || activeMember?.role === 'Manager'} canAssignManager={activeMember?.role === 'Owner'} onReset={resetDemo} theme={theme} onThemeChange={setTheme} onOpenReports={() => navigate('reports')} whatsappNumber={whatsappNumber} onWhatsAppNumberChange={setWhatsAppNumber} onSaveWhatsApp={saveWhatsAppDestination} cloudMode={Boolean(cloudAccount)} onSignOut={() => { void handleCloudSignOut(); }} demoMode={demoMode} />}
         {active === 'more' && <MorePage allowedModules={allowedModules} onNavigate={navigate} />}
       </div>
@@ -4101,7 +3947,7 @@ function App() {
       onUpdateStock={() => setDialog({ kind: 'stock-picker' })}
     />
 
-    {dialog?.kind === 'sale' && <SaleDialog products={data.products} onClose={() => setDialog(null)} onCreate={createInvoice} onAddProduct={() => setDialog({ kind: 'product' })} cloudMode={Boolean(cloudAccount)} />}
+    {dialog?.kind === 'sale' && <SaleDialog products={data.products} onClose={() => setDialog(null)} onCreate={createInvoice} onAddProduct={() => setDialog({ kind: 'product' })} />}
     {dialog?.kind === 'stk' && <StkDialog invoices={data.invoices} initialInvoiceId={dialog.invoiceId} onClose={() => setDialog(null)} onCreate={createPaymentRequest} cloudMode={Boolean(cloudAccount)} />}
     {dialog?.kind === 'receipt' && <ReceiptDialog onClose={() => setDialog(null)} onCreate={addUnmatchedReceipt} />}
     {dialog?.kind === 'match-receipt' && selectedReceipt && <MatchReceiptDialog receipt={selectedReceipt} invoices={data.invoices} onClose={() => setDialog(null)} onMatch={invoiceId => matchUnmatchedReceipt(selectedReceipt.id, invoiceId)} />}
