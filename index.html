@@ -13,7 +13,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Hesabu" />
     <meta property="og:title" content="Hesabu | Business records for Kenyan SMEs" />
-    <meta property="og:description" content="Record sales, payments, stock and expenses. See what came in, what went out and what needs attention." />
+    <meta property="og:description" content="Hesabu connects sales, payments, stock, purchases, expenses and customer balances in one workspace for Kenyan SMEs." />
     <meta property="og:url" content="https://hesabu-ai.vercel.app/" />
     <meta property="og:image" content="https://hesabu-ai.vercel.app/hesabu-shop-owner.webp" />
     <meta property="og:image:secure_url" content="https://hesabu-ai.vercel.app/hesabu-shop-owner.webp" />
@@ -21,7 +21,7 @@
     <meta property="og:image:alt" content="Hesabu business management workspace for everyday shop owners." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Hesabu | Business records for Kenyan SMEs" />
-    <meta name="twitter:description" content="Record sales, payments, stock and expenses. See what came in, what went out and what needs attention." />
+    <meta name="twitter:description" content="Hesabu connects sales, payments, stock, purchases, expenses and customer balances in one workspace for Kenyan SMEs." />
     <meta name="twitter:image" content="https://hesabu-ai.vercel.app/hesabu-shop-owner.webp" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
@@ -37,8 +37,64 @@
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What can I record in Hesabu?","acceptedAnswer":{"@type":"Answer","text":"Sales, customer payments, expenses, products, stock movements, purchases, supplier payments and customer balances. These records are connected for reporting and follow-up."}},{"@type":"Question","name":"Does Hesabu send M-Pesa STK prompts automatically?","acceptedAnswer":{"@type":"Answer","text":"No. M-Pesa payments can be recorded manually. Safaricom Daraja STK Push and automatic receipt reconciliation are not connected."}},{"@type":"Question","name":"Can Hesabu issue KRA eTIMS invoices?","acceptedAnswer":{"@type":"Answer","text":"No. Hesabu is not eTIMS-certified and does not submit tax returns. Do not use Hesabu records as a substitute for a KRA tax invoice."}},{"@type":"Question","name":"Can I work offline?","acceptedAnswer":{"@type":"Answer","text":"You can open the last saved workspace to review records. New financial and stock changes require an internet connection; offline posting is not enabled."}},{"@type":"Question","name":"Can more than one person use the same business?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each team member uses their own account and role-based access. Business owners and managers control invitations and access."}}]}</script>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript><main class="seo-noscript"><h1>Sales, stock and cash. One connected business record.</h1><p>Hesabu helps Kenyan small businesses record sales, customer payments, expenses, products, stock movements, purchases, supplier payments and customer balances in one workspace.</p><h2>What Hesabu helps manage</h2><ul><li>Sales, invoices and customer balances</li><li>Payments and unmatched receipts</li><li>Products, stock movements and purchasing</li><li>Expenses, supplier balances and business reports</li><li>Team access with separate roles</li></ul><h2>Important service limits</h2><p>M-Pesa payments are currently recorded manually. Live Daraja STK Push and automatic reconciliation are not connected. Hesabu is not eTIMS-certified and does not submit tax returns. A saved workspace can be viewed offline, but new financial and stock changes require an internet connection.</p><p>Enable JavaScript to sign in or try the interactive sample workspace.</p></main></noscript>
+    <div id="root">
+      <main class="seo-fallback">
+        <style>
+          .seo-fallback{min-height:100vh;background:#fff;color:#17221d;font-family:'DM Sans',system-ui,sans-serif}
+          .seo-fallback *{box-sizing:border-box}
+          .seo-fallback-header{width:min(1120px,92vw);margin:auto;padding:24px 0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e8ece9}
+          .seo-fallback-brand{font-size:24px;font-weight:800;letter-spacing:-.06em;color:#111;text-decoration:none}
+          .seo-fallback-kicker{font-size:12px;color:#65716a;font-weight:600}
+          .seo-fallback-hero,.seo-fallback-section{width:min(1000px,90vw);margin:auto}
+          .seo-fallback-hero{padding:76px 0 62px}
+          .seo-fallback-eyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:#315b84}
+          .seo-fallback h1{max-width:760px;margin:16px 0;font-size:clamp(36px,6vw,64px);line-height:1.04;letter-spacing:-.055em}
+          .seo-fallback-lead{max-width:700px;color:#53615a;font-size:18px;line-height:1.7}
+          .seo-fallback-tags{display:flex;flex-wrap:wrap;gap:9px;margin:26px 0;padding:0;list-style:none}
+          .seo-fallback-tags li{padding:8px 12px;border:1px solid #e4e9e5;border-radius:999px;color:#35443b;font-size:13px}
+          .seo-fallback-note{max-width:760px;padding:16px 18px;border-left:3px solid #315b84;background:#f6f8fa;color:#53615a;font-size:13px;line-height:1.6}
+          .seo-fallback-section{padding:34px 0 50px;border-top:1px solid #e8ece9}
+          .seo-fallback h2{font-size:25px;letter-spacing:-.03em}
+          .seo-fallback p,.seo-fallback li{color:#53615a;line-height:1.7}
+          .seo-fallback-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+          .seo-fallback-item{padding:18px 0}
+          .seo-fallback-faq details{padding:16px 0;border-top:1px solid #e8ece9}
+          .seo-fallback-faq summary{font-weight:700;cursor:pointer}
+          .seo-fallback-footer{width:min(1120px,92vw);margin:auto;padding:24px 0;border-top:1px solid #e8ece9;color:#65716a;font-size:12px}
+          @media(max-width:650px){.seo-fallback-hero{padding:48px 0}.seo-fallback-lead{font-size:16px}.seo-fallback-grid{grid-template-columns:1fr}.seo-fallback-kicker{max-width:155px;text-align:right}}
+        </style>
+        <header class="seo-fallback-header">
+          <a class="seo-fallback-brand" href="/" aria-label="Hesabu home">Hesabu</a>
+          <span class="seo-fallback-kicker">Business records for Kenyan SMEs</span>
+        </header>
+        <section class="seo-fallback-hero" aria-labelledby="seo-fallback-title">
+          <p class="seo-fallback-eyebrow">BUSINESS RECORDS, CONNECTED</p>
+          <h1 id="seo-fallback-title">Sales, stock and cash. One connected business record.</h1>
+          <p class="seo-fallback-lead">Hesabu helps Kenyan small businesses record what they sell, what customers pay, what they spend and what remains in stock. It brings daily business records together so owners can see what needs attention.</p>
+          <ul class="seo-fallback-tags">
+            <li>Sales and invoices</li><li>Customer payments</li><li>Stock and purchases</li><li>Expenses</li><li>Supplier balances</li><li>Business reports</li>
+          </ul>
+          <p class="seo-fallback-note">Hesabu records your business activity. M-Pesa payments are currently entered manually; Safaricom Daraja STK Push and automatic receipt reconciliation are not connected. Hesabu is not eTIMS-certified and does not submit tax returns.</p>
+        </section>
+        <section class="seo-fallback-section" id="what-hesabu-manages">
+          <h2>One workspace for the daily business</h2>
+          <div class="seo-fallback-grid">
+            <div class="seo-fallback-item"><h3>Sales and customer balances</h3><p>Record invoices, cash and credit sales, payments received and amounts customers still owe.</p></div>
+            <div class="seo-fallback-item"><h3>Stock and purchasing</h3><p>Track products, stock movements, low quantities, purchase orders and supplier balances.</p></div>
+            <div class="seo-fallback-item"><h3>Expenses and cash movement</h3><p>Keep a record of operating expenses and the payments that move money in and out.</p></div>
+            <div class="seo-fallback-item"><h3>Reports and team access</h3><p>Review saved business records and give team members separate accounts with role-based access.</p></div>
+          </div>
+        </section>
+        <section class="seo-fallback-section seo-fallback-faq" aria-labelledby="seo-fallback-faq-title">
+          <h2 id="seo-fallback-faq-title">Frequently asked questions</h2>
+          <details><summary>Can I use Hesabu offline?</summary><p>You can view the last saved workspace. New sales, payments and stock changes require an internet connection; offline transaction posting is not enabled.</p></details>
+          <details><summary>Does Hesabu send M-Pesa STK prompts?</summary><p>No. M-Pesa payments can be entered manually. Daraja STK Push and automatic receipt reconciliation are not connected.</p></details>
+          <details><summary>Can Hesabu issue KRA eTIMS invoices?</summary><p>No. Hesabu is not eTIMS-certified and must not be treated as a replacement for a KRA tax invoice.</p></details>
+          <details><summary>Can my staff use the same business?</summary><p>Yes. Each team member uses their own account and role-based access. Owners and managers control invitations and permissions.</p></details>
+        </section>
+        <footer class="seo-fallback-footer">Enable JavaScript to sign in or open the interactive Hesabu sample workspace.</footer>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
