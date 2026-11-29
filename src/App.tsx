@@ -1748,9 +1748,9 @@ function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
   </div>;
 }
 
-function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onResolvePayment, onAddReceipt, onMatchReceipt, cloudMode }: {
+function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onAddReceipt, onMatchReceipt, cloudMode }: {
   data: AppData; metrics: ReturnType<typeof getMetrics>; search: string; onSearch: (value: string) => void;
-  onRequestPayment: () => void; onResolvePayment: (id: string, success: boolean) => void;
+  onRequestPayment: () => void;
   onAddReceipt: () => void; onMatchReceipt: (receiptId: string) => void; cloudMode: boolean;
 }) {
   const list = [...data.payments].filter(payment =>
@@ -1763,7 +1763,7 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onRes
   return <div className="page-stack">
     <PageHeader title="Payments" description="See what customers have paid and what still needs your attention." actions={<>
       <Button variant="outline" onClick={onAddReceipt}><Plus size={15} /> Record receipt</Button>
-      <Button onClick={onRequestPayment}><Plus size={15} /> {cloudMode ? 'Record payment' : 'Request payment'}</Button>
+      <Button onClick={onRequestPayment} disabled={!cloudMode}><Plus size={15} /> {cloudMode ? 'Record payment' : 'M-Pesa STK · Coming soon'}</Button>
     </>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Received today" value={money(metrics.collectedToday)} note="Payments recorded today" icon={CircleDollarSign} tone="green" />
@@ -1802,10 +1802,7 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onRes
           <td className="mono-text">{shortRef(payment.reference)}</td><td>{dateTimeLabel(payment.createdAt)}</td>
           <td className="amount-cell">{money(payment.amount)}{(payment.unappliedAmount ?? 0) > 0 && <small className="cell-sub">{money(payment.unappliedAmount ?? 0)} customer credit</small>}</td>
           <td><StatusPill status={payment.status}>{payment.status === 'succeeded' ? 'Received' : payment.status === 'pending' ? 'Awaiting' : payment.status === 'failed' ? 'Unsuccessful' : 'Reversed'}</StatusPill></td>
-          <td>{payment.status === 'pending' ? <div className="row-actions">
-            <Button size="sm" variant="secondary" onClick={() => onResolvePayment(payment.id, true)}>Mark received</Button>
-            <Button size="sm" variant="ghost" onClick={() => onResolvePayment(payment.id, false)}>Mark failed</Button>
-          </div> : <span className="muted-copy">—</span>}</td>
+          <td>{payment.status === 'pending' ? <span className="muted-copy">Provider confirmation · Coming soon</span> : <span className="muted-copy">—</span>}</td>
         </tr>)}
       </DataTable> : <EmptyState title="No payment activity" body="Payments linked to sales will appear here." />}
     </SectionCard>
@@ -2636,7 +2633,7 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
         {demoMode
           ? <section className="preference-block">
               <div><strong>External integrations</strong><p>Live M-Pesa requests, automatic reconciliation and external WhatsApp messages are not available in this sample workspace.</p></div>
-              <div className="demo-integration-note">You can explore the payment-request simulator and reports using sample records. Nothing is sent to Safaricom or WhatsApp.</div>
+              <div className="demo-integration-note">You can explore sample reports. Live M-Pesa requests and scheduled WhatsApp delivery are coming soon.</div>
               <div className="inline-form-actions"><Button variant="outline" onClick={onOpenReports}>Open daily digest</Button></div>
             </section>
           : <section className="preference-block">
@@ -3355,40 +3352,16 @@ function App() {
 
 
   const createPaymentRequest = (input: NewPaymentInput) => {
-    if (cloudAccount) {
-      void runCloudMutation(() => postCloudPayment(cloudAccount.business.id, {
-        invoiceId: input.invoiceId,
-        amount: input.amount,
-        channel: input.channel as Exclude<PaymentChannel, 'credit'>,
-        phone: input.phone,
-        reference: input.reference || '',
-        idempotencyKey: input.idempotencyKey || 'manual-payment:' + makeId('IDEM'),
-        note: 'Manually recorded payment received',
-      }), 'Payment recorded', 'The payment, invoice balance and ledger entries are saved to your business.');
-      return;
-    }
-    const invoice = data.invoices.find(item => item.id === input.invoiceId);
-    if (!invoice || invoice.status === 'draft') return;
-    const payment: Payment = {
-      id: makeId('PAY'), invoiceId: invoice.id, invoiceNumber: invoice.number,
-      customer: invoice.customer, phone: input.phone, amount: input.amount,
-      channel: input.channel, status: 'pending',
-      reference: 'STK-' + makeId('REQ').replaceAll('-', ''),
-      createdAt: new Date().toISOString(), origin: 'daraja_demo',
-      note: 'Local simulation only — no real Safaricom request was sent.',
-    };
-    setData(current => ({
-      ...current,
-      payments: [payment, ...current.payments],
-      events: [{
-        id: makeId('EVT'), time: new Date().toISOString(), type: 'payment.requested',
-        source: 'Daraja simulator', status: 'pending', reference: payment.reference,
-        detail: 'A simulated STK prompt is awaiting a customer decision',
-      }, ...current.events],
-    }));
-    setDialog(null);
-    setActive('payments');
-    notify('Payment request created', 'The payment is pending. Use Approve or Fail in the register to simulate the callback.');
+    if (!cloudAccount) return;
+    void runCloudMutation(() => postCloudPayment(cloudAccount.business.id, {
+      invoiceId: input.invoiceId,
+      amount: input.amount,
+      channel: input.channel as Exclude<PaymentChannel, 'credit'>,
+      phone: input.phone,
+      reference: input.reference || '',
+      idempotencyKey: input.idempotencyKey || 'manual-payment:' + makeId('IDEM'),
+      note: 'Manually recorded payment received',
+    }), 'Payment recorded', 'The payment, invoice balance and ledger entries are saved to your business.');
   };
 
   const addUnmatchedReceipt = (input: NewUnmatchedReceiptInput) => {
@@ -3482,77 +3455,6 @@ function App() {
     setDialog(null);
     notify('Receipt allocated', money(appliedAmount) + ' applied to ' + invoice.number +
       (unappliedAmount > 0 ? '; ' + money(unappliedAmount) + ' recorded as customer credit.' : '.'));
-  };
-
-  const resolvePayment = (paymentId: string, success: boolean) => {
-    if (cloudAccount) {
-      notify('Payment confirmation is provider-controlled', 'Hesabu does not simulate payment callbacks in a real business. Record an already received payment or connect the Daraja API.');
-      return;
-    }
-    const payment = data.payments.find(item => item.id === paymentId);
-    if (!payment || payment.status !== 'pending') return;
-    const invoice = data.invoices.find(item => item.id === payment.invoiceId);
-    if (success && !invoice) {
-      notify('Payment could not be matched', 'The source invoice no longer exists. Review this request manually.');
-      return;
-    }
-    const now = new Date().toISOString();
-    const cashAccount = payment.channel === 'mpesa' ? 'M-Pesa clearing'
-      : payment.channel === 'cash' ? 'Cash on hand'
-      : payment.channel === 'bank' ? 'Bank account' : 'Card clearing';
-    const appliedAmount = success && invoice ? Math.min(payment.amount, invoiceBalance(invoice)) : 0;
-    const unappliedAmount = success ? Math.max(0, payment.amount - appliedAmount) : 0;
-    const receiptReference = success ? 'RCP' + Math.random().toString(36).slice(2, 9).toUpperCase() : payment.reference;
-    let next: AppData = {
-      ...data,
-      payments: data.payments.map(item => item.id === paymentId ? {
-        ...item, status: success ? 'succeeded' : 'failed', confirmedAt: success ? now : undefined,
-        appliedAmount, unappliedAmount,
-        note: success
-          ? unappliedAmount > 0
-            ? 'Payment confirmed. ' + money(unappliedAmount) + ' retained as customer credit.'
-            : 'Simulated callback result received and matched to the invoice.'
-          : 'Simulated customer cancellation or failed request.',
-        reference: receiptReference,
-      } : item),
-      events: [{
-        id: makeId('EVT'), time: now, type: success ? 'payment.confirmed' : 'payment.failed',
-        source: 'Daraja simulator', status: success ? 'delivered' : 'failed',
-        reference: receiptReference,
-        detail: success ? money(appliedAmount) + ' applied to ' + payment.invoiceNumber +
-          (unappliedAmount > 0 ? '; ' + money(unappliedAmount) + ' retained as customer credit' : '')
-          : 'No successful payment was confirmed',
-      }, ...data.events],
-    };
-    if (success && invoice) {
-      const { appliedAmount, unappliedAmount, newPaid: paid } = allocateIncomingPayment(invoice.total, invoice.paid, payment.amount);
-      const paymentJournal = [
-        ...buildJournalPair({
-          journalId: makeId('JRN'), date: today(), debitAccount: cashAccount,
-          creditAccount: 'Accounts receivable', amount: appliedAmount,
-          description: 'Payment matched · ' + payment.invoiceNumber, reference: receiptReference,
-        }),
-        ...buildJournalPair({
-          journalId: makeId('JRN'), date: today(), debitAccount: cashAccount,
-          creditAccount: 'Customer advances', amount: unappliedAmount,
-          description: 'Unapplied customer receipt · ' + payment.invoiceNumber, reference: receiptReference,
-        }),
-      ];
-      next = {
-        ...next,
-        invoices: next.invoices.map(item => item.id === invoice.id ? {
-          ...item, paid, status: paid >= item.total ? 'paid' : 'partial',
-        } : item),
-        journal: [...next.journal, ...paymentJournal],
-      };
-    }
-    setData(next);
-    notify(success ? 'Payment confirmed' : 'Payment marked as failed',
-      success
-        ? unappliedAmount > 0
-          ? money(appliedAmount) + ' applied to the invoice; ' + money(unappliedAmount) + ' retained as customer credit.'
-          : 'The invoice balance and ledger have been updated.'
-        : 'The invoice remains unpaid.');
   };
 
   const createExpense = (input: { category: string; description: string; amount: number; channel: 'cash' | 'mpesa' | 'bank' }) => {
@@ -4015,7 +3917,7 @@ function App() {
         {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re viewing saved records.</strong> {lastSyncedAt ? 'Last synced ' + dateTimeLabel(lastSyncedAt) + '. ' : 'The last sync time is unavailable. '}New sales, payments and stock changes are paused until you reconnect. Nothing is posted offline.</span></div>}
         {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} allowedModules={allowedModules} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
-        {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onResolvePayment={resolvePayment} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
+        {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
         {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
         {active === 'accounts' && <AccountsPage data={data} metrics={metrics} />}
