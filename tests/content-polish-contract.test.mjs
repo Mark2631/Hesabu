@@ -47,3 +47,18 @@ test('business administration keeps the main actions concise and avoids repeated
   assert.ok(settings.includes('Hesabu opens WhatsApp with the summary. Review it and press Send.'));
   assert.doesNotMatch(settings, /Scheduled automatic delivery is coming soon\\. Manual click-to-chat sharing is available/);
 });
+
+test('sale entry contains only active sale choices and no redundant channel controls', () => {
+  const start = app.indexOf('function SaleDialog');
+  const end = app.indexOf('\\nfunction ExpenseDialog', start + 10);
+  const sale = app.slice(start, end);
+  assert.doesNotMatch(sale, /saleType === 'enquiry'|Recorded through|A phone number is not required/);
+  assert.match(sale, /source: 'pos'/);
+  assert.match(sale, /Walk-in sale/);
+  assert.match(sale, /Pay on delivery/);
+  assert.match(sale, /Customer credit \/ debt/);
+});
+
+test('integration status page does not expose technical credential setup as a customer task', () => {
+  assert.doesNotMatch(app, /What is required to activate integrations|permanent\/system-user token|webhook subscriptions and app review/);
+});
