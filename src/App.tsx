@@ -2547,10 +2547,8 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
     setMemberName(''); setMemberEmail(''); setMemberRole('Sales'); setShowAdd(false);
   };
   return <div className="page-stack">
-    <PageHeader title={cloudMode ? 'Business settings' : 'Team & settings'} description={cloudMode
-      ? 'Manage your business details and account preferences.'
-      : 'Manage your business details and the people responsible for daily operations.'} />
-    <SectionCard title="Business administration" detail="Business identity and team responsibilities.">
+    <PageHeader title="Business settings" description="Business details, team access and preferences." />
+    <SectionCard title="Business settings">
       <div className="section-tabs">
         <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}>Business profile</button>
         <button className={tab === 'team' ? 'active' : ''} onClick={() => setTab('team')}>Team <span>{teamMembers.length}</span></button>
@@ -2574,7 +2572,7 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
         <div className="settings-form-footer">{saved && <span className="saved-inline"><CheckCircle2 size={14} /> Saved</span>}<Button type="submit">Save changes</Button></div>
       </form> : tab === 'team' ? <>
         <div className="team-header-row">
-          <div><strong>{teamMembers.filter(member => member.status === 'active').length} active team members</strong><p>Each person signs in with their own account. Permissions are enforced by the database.</p></div>
+          <div><strong>{teamMembers.filter(member => member.status === 'active').length} active team members</strong><p>Invite staff with their own sign-in.</p></div>
           {canManageTeam && <Button onClick={() => setShowAdd(value => !value)}><Plus size={15} /> Invite member</Button>}
         </div>
         {showAdd && <form className="team-invite-form" onSubmit={submitMember}>
@@ -2589,12 +2587,9 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
             ]} />
             <div className="team-role-description"><strong>{memberRole}</strong><span>{roleDescriptions[memberRole]}</span></div>
           </div>
-          <p className="team-invite-explainer">A single-use invitation link will be copied for sharing. The recipient must sign in or create an account with this email address to gain access. Links expire after seven days.</p>
+          <p className="team-invite-explainer">The invitation expires in 7 days. The recipient must use this email address to join.</p>
           <div className="inline-form-actions"><Button variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button><Button type="submit" disabled={!memberName.trim() || !memberEmail.trim()}>Create invitation</Button></div>
         </form>}
-        <div className="team-role-grid">
-          {(Object.keys(roleDescriptions) as TeamRole[]).filter(role => role !== 'Owner').map(role => <div key={role}><strong>{role}</strong><span>{roleDescriptions[role]}</span></div>)}
-        </div>
         <DataTable headers={['Team member', 'Responsibility', 'Status', '']}>
           {teamMembers.map(member => {
             const canManageMember = canManageTeam && member.role !== 'Owner' && (canAssignManager || member.role !== 'Manager');
@@ -2631,21 +2626,18 @@ function SettingsPage({ profile, teamMembers, teamInvitations, onSave, onAddMemb
         </section>
         {demoMode
           ? <section className="preference-block">
-              <div><strong>External integrations</strong><p>Live M-Pesa requests, automatic reconciliation and external WhatsApp messages are not available in this sample workspace.</p></div>
-              <div className="demo-integration-note">You can explore sample reports. Live M-Pesa requests and scheduled WhatsApp delivery are coming soon.</div>
+              <div><strong>Integrations</strong><p>M-Pesa STK Push and automatic WhatsApp delivery are coming soon.</p></div>
               <div className="inline-form-actions"><Button variant="outline" onClick={onOpenReports}>Open daily digest</Button></div>
             </section>
           : <section className="preference-block">
-              <div><strong>Daily summary sharing</strong><p>Save a WhatsApp destination and open a prepared daily summary. You review it and send it yourself.</p><small className="field-hint">Scheduled automatic delivery · Coming soon</small></div>
+              <div><strong>Daily summary</strong><p>Choose where Hesabu should open your prepared summary in WhatsApp.</p><small className="field-hint">Automatic scheduled delivery · Coming soon</small></div>
               <Field label="WhatsApp destination" value={whatsappNumber} onChange={onWhatsAppNumberChange} placeholder="2547XXXXXXXX" hint="Use country code, e.g. 254712345678. You can also enter a Kenyan number beginning with 07 or 01." />
               <div className="inline-form-actions">
                 <Button size="sm" variant="outline" disabled={!form.phone.trim()} onClick={() => onWhatsAppNumberChange(form.phone)}>
                   Use business phone{form.phone.trim() ? ' · ' + form.phone.trim() : ''}
                 </Button>
               </div>
-              <div className="whatsapp-connection-note"><MessageCircle size={16} /><span>{cloudMode
-                ? 'Hesabu prepares the summary from saved business records and opens WhatsApp for you to review and send. Scheduled automatic delivery is coming soon. Manual click-to-chat sharing is available.'
-                : 'Click-to-chat is available in this preview. Automatic scheduled messages and attachments need the WhatsApp Business API connected on a secure server.'}</span></div>
+              <div className="whatsapp-connection-note"><MessageCircle size={16} /><span>Hesabu opens WhatsApp with the summary. Review it and press Send.</span></div>
               <div className="inline-form-actions">
                 {cloudMode && <Button variant="outline" onClick={onSaveWhatsApp}>Save destination</Button>}
                 <Button variant="outline" onClick={onOpenReports}>Open daily digest</Button>
