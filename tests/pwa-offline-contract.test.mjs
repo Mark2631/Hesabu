@@ -42,6 +42,8 @@ test('last authenticated business workspace is cached per business and restored 
 test('cloud financial writes are not falsely reported as successful while offline', () => {
   assert.match(app, /Offline — changes are paused/);
   assert.match(app, /Offline — sale not recorded/);
+  assert.match(app, /lastSyncedAt/);
+  assert.match(app, /Nothing is posted offline/);
   assert.match(serviceWorker, /request\.method !== 'GET'/);
   assert.match(serviceWorker, /url\.origin !== self\.location\.origin/);
 });

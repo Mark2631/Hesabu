@@ -12,6 +12,7 @@ import {
 import { allocateIncomingPayment, buildJournalPair, buildTrialBalance, calculateGrossProfit, isJournalBalanced, isTrialBalanceBalanced, outstandingBalance, planPurchaseReceipt, weightedAverageUnitCost } from './finance';
 import { addBusinessDays, businessDate, formatBusinessDate, formatBusinessDateTime, formatBusinessDay } from './business-time';
 import { makePublicDemoData } from './demo-data';
+import { buildBusinessInsights } from './business-insights';
 import { createXlsxWorkbook } from './xlsx';
 const EMPTY_WORKSPACE_DATA: AppData = {
   profile: {
@@ -1084,6 +1085,7 @@ function PublicLandingPage({
           <a href="#how-it-works">How it works</a>
           <a href="#businesses">Who it serves</a>
           <a href="#trust">Your records</a>
+          <a href="#answers">FAQs</a>
         </nav>
         <div className="public-header-actions">
           {!appInstalled && <button type="button" className="public-install-action" onClick={onInstall}><Download size={14} /> Install</button>}
@@ -1098,8 +1100,8 @@ function PublicLandingPage({
       <section className="public-hero">
         <div className="public-hero-copy">
           <span className="public-eyebrow">BUSINESS RECORDS, BROUGHT TOGETHER</span>
-          <h1>Know what is happening in your business.</h1>
-          <p>Record sales, payments, stock and expenses in one place. See what came in, what went out and what needs attention.</p>
+          <h1>Sales, stock and cash. One connected business record.</h1>
+          <p>Record what you sell, what customers pay, what you spend and what remains in stock. Hesabu brings the daily numbers together so you can see what needs attention.</p>
           <div className="public-hero-actions">
             <button type="button" className="public-primary-action" onClick={onTryDemo}>Try the interactive demo <ArrowRight size={16} /></button>
             <button type="button" className="public-explore-action" onClick={onCreateAccount}>Start with your business</button>
@@ -1155,6 +1157,16 @@ function PublicLandingPage({
         </div>
       </section>
 
+      <section className="public-faq-section" id="answers">
+        <div className="public-section-intro"><span className="public-eyebrow">CLEAR ANSWERS</span><h2>What Hesabu does today.</h2><p>Know what is available now and where an external connection is still required.</p></div>
+        <div className="public-faq-list">
+          <details><summary>What can I record in Hesabu?</summary><p>Sales, customer payments, expenses, products, stock movements, purchases, supplier payments and customer balances. These records are connected for reporting and follow-up.</p></details>
+          <details><summary>Does Hesabu send M-Pesa STK prompts automatically?</summary><p>No. M-Pesa payments can be recorded manually. Safaricom Daraja STK Push and automatic receipt reconciliation are not connected.</p></details>
+          <details><summary>Can Hesabu issue KRA eTIMS invoices?</summary><p>No. Hesabu is not eTIMS-certified and does not submit tax returns. Do not use Hesabu records as a substitute for a KRA tax invoice.</p></details>
+          <details><summary>Can I work offline?</summary><p>You can open the last saved workspace to review records. New financial and stock changes require an internet connection; offline posting is not enabled.</p></details>
+          <details><summary>Can more than one person use the same business?</summary><p>Yes. Each team member uses their own account and role-based access. Business owners and managers control invitations and access.</p></details>
+        </div>
+      </section>
       <section className="public-trust-section" id="trust">
         <div className="public-trust-mark"><ShieldCheck size={21} /></div>
         <div><span className="public-eyebrow">YOUR BUSINESS, YOUR RECORDS</span><h2>Clear access. Clear records. Clear decisions.</h2><p>Your workspace is private to your business. M-Pesa entries are recorded manually; live STK Push and automatic reconciliation are not yet available. Hesabu is not eTIMS-certified.</p></div>
@@ -1537,8 +1549,8 @@ function FloatingAssistant({
   </>;
 }
 
-function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
-  data: AppData; metrics: ReturnType<typeof getMetrics>; role: TeamRole;
+function OverviewPage({ data, metrics, role, allowedModules, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
+  data: AppData; metrics: ReturnType<typeof getMetrics>; role: TeamRole; allowedModules: ModuleKey[];
   onCreateSale: () => void; onCreateProduct: () => void;
   onNavigate: (section: ModuleKey) => void; onSelectInvoice: (id: string) => void;
   onRecordExpense: () => void; onRecordPayment: () => void; onRecordReceipt: () => void;
@@ -1560,6 +1572,7 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
   ));
   const unsettled = postedInvoices.filter(invoice => invoiceBalance(invoice) > 0)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
+  const businessInsights = buildBusinessInsights(data, today(), allowedModules, role);
 
   type RecentActivity = {
     id: string; title: string; detail: string; time: string;
@@ -1643,6 +1656,15 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
         </button>)}
       </div>
     </section>
+    {businessInsights.length > 0 && <SectionCard title="Business insights" detail="Practical signals calculated from the records saved in this workspace.">
+      <div className="business-insight-list">
+        {businessInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => onNavigate(insight.action)}>
+          <span className="business-insight-mark" aria-hidden="true" />
+          <span className="business-insight-copy"><strong>{insight.title}</strong><small>{insight.detail}</small></span>
+          <span className="business-insight-action">{insight.actionLabel}<ArrowRight size={14} /></span>
+        </button>)}
+      </div>
+    </SectionCard>}
     <SectionCard title="Recent transactions" detail="Money in, money out and the latest business activity." action={<button className="text-link" onClick={() => onNavigate(role === 'Inventory' ? 'procurement' : 'payments')}>See all <ArrowRight size={13} /></button>}>
       {activity.length ? <div className="recent-activity-list">
         {activity.map(item => <button type="button" className="recent-activity-row" key={item.id}
@@ -2858,11 +2880,14 @@ function App() {
     user: SupabaseUser;
     business: { id: string; name: string; industry: string | null };
   } | null>(null);
+  const [availableWorkspaces, setAvailableWorkspaces] = useState<Array<Awaited<ReturnType<typeof listMyBusinesses>>[number]>>([]);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [cloudRestoring, setCloudRestoring] = useState(true);
   const [cloudWorkspaceReady, setCloudWorkspaceReady] = useState(false);
   const [cloudWorkspaceLoading, setCloudWorkspaceLoading] = useState(false);
   const [cloudWorkspaceError, setCloudWorkspaceError] = useState('');
   const [offlineMode, setOfflineMode] = useState(!navigator.onLine);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState('');
   const [showAuthScreen, setShowAuthScreen] = useState(false);
   const [authInitialMode, setAuthInitialMode] = useState<'signin' | 'signup' | 'reset'>('signin');
@@ -2957,6 +2982,7 @@ function App() {
       if (recovery) { setAuthInitialMode('reset'); setShowAuthScreen(true); return; }
       const result = await restoreCloudSession();
       if (!active) return;
+      if (result) setAvailableWorkspaces(result.memberships.filter(item => item.businesses?.id));
       const token = readPendingTeamInvitation();
       if (!result) {
         if (token) {
@@ -3006,8 +3032,8 @@ function App() {
   const reloadCloudWorkspace = async (): Promise<boolean> => {
     if (!cloudAccount) return false;
     if (!navigator.onLine) {
-      const cached = (() => { try { return JSON.parse(localStorage.getItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id) || 'null') as { data?: AppData; whatsappNumber?: string } | null; } catch { return null; } })();
-      if (cached?.data) { setData(cached.data); setWhatsAppNumber(cached.whatsappNumber || ''); setCloudWorkspaceReady(true); setOfflineMode(true); return true; }
+      const cached = (() => { try { return JSON.parse(localStorage.getItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id) || 'null') as { savedAt?: string; data?: AppData; whatsappNumber?: string } | null; } catch { return null; } })();
+      if (cached?.data) { setLastSyncedAt(cached.savedAt || null); setData(cached.data); setWhatsAppNumber(cached.whatsappNumber || ''); setCloudWorkspaceReady(true); setOfflineMode(true); return true; }
       setCloudWorkspaceError('This workspace has not been saved on this device yet. Connect to the internet to load it.');
       setCloudWorkspaceReady(false);
       return false;
@@ -3020,7 +3046,9 @@ function App() {
         getBusinessSettings(cloudAccount.business.id),
       ]);
       setData(workspace);
-      try { localStorage.setItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id, JSON.stringify({ savedAt: new Date().toISOString(), data: workspace, whatsappNumber: settings.whatsapp_recipient_phone || '' })); } catch { /* Storage quota must not block live workspace use. */ }
+      const savedAt = new Date().toISOString();
+      setLastSyncedAt(savedAt);
+      try { localStorage.setItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id, JSON.stringify({ savedAt, data: workspace, whatsappNumber: settings.whatsapp_recipient_phone || '' })); } catch { /* Storage quota must not block live workspace use. */ }
       setOfflineMode(false);
       setWhatsAppNumber(settings.whatsapp_recipient_phone || workspace.profile.phone || '');
       const currentMember = workspace.teamMembers.find(member => member.id === cloudAccount.user.id);
@@ -3033,6 +3061,7 @@ function App() {
         catch { return null; }
       })();
       if (!navigator.onLine && cached?.data) {
+        setLastSyncedAt(cached.savedAt || null);
         setData(cached.data);
         setWhatsAppNumber(cached.whatsappNumber || '');
         setCloudWorkspaceReady(true);
@@ -3052,11 +3081,12 @@ function App() {
     if (!cloudAccount) return;
     // Render the last verified workspace immediately on repeat visits while
     // the latest cloud records refresh in the background.
-    let cached: { data?: AppData; whatsappNumber?: string } | null = null;
+    let cached: { savedAt?: string; data?: AppData; whatsappNumber?: string } | null = null;
     try {
       cached = JSON.parse(localStorage.getItem('hesabu:workspace-cache:v1:' + cloudAccount.business.id) || 'null');
     } catch { cached = null; }
     if (cached?.data) {
+      setLastSyncedAt(cached.savedAt || null);
       setData(cached.data);
       setWhatsAppNumber(cached.whatsappNumber || '');
       const member = cached.data.teamMembers.find(item => item.id === cloudAccount.user.id);
@@ -3070,6 +3100,14 @@ function App() {
     void reloadCloudWorkspace();
     // The business ID changes only when a user enters a different cloud workspace.
   }, [cloudAccount?.business.id]);
+
+  useEffect(() => {
+    if (!cloudAccount) { setAvailableWorkspaces([]); return; }
+    let active = true;
+    void listMyBusinesses().then(memberships => { if (active) setAvailableWorkspaces(memberships.filter(item => item.businesses?.id)); })
+      .catch(() => { /* Keep the restored membership list available offline. */ });
+    return () => { active = false; };
+  }, [cloudAccount?.user.id, cloudAccount?.business.id]);
 
   const handleCloudSignIn = async (email: string, password: string) => {
     const session = await signInWithPassword(email, password);
@@ -3158,6 +3196,9 @@ function App() {
   const handleCloudSignOut = async () => {
     await signOut();
     setCloudAccount(null);
+    setAvailableWorkspaces([]);
+    setWorkspaceMenuOpen(false);
+    setLastSyncedAt(null);
     setCloudWorkspaceReady(false);
     setCloudWorkspaceError('');
     setAuthNotice('');
@@ -3192,6 +3233,13 @@ function App() {
 
   const notify = (title: string, detail?: string) => setNotice({ title, detail });
   const closeNotice = () => setNotice(null);
+  const switchWorkspace = (membership: Awaited<ReturnType<typeof listMyBusinesses>>[number]) => {
+    const business = membership.businesses;
+    if (!business?.id || !cloudAccount || business.id === cloudAccount.business.id) { setWorkspaceMenuOpen(false); return; }
+    setWorkspaceMenuOpen(false); setProfileMenuOpen(false); setCloudWorkspaceReady(false); setCloudWorkspaceError('');
+    setDialog(null); setSelectedInvoiceId(null); setSearch(''); setActive('overview'); setActiveMemberId('');
+    setCloudAccount(current => current ? { ...current, business: { id: business.id, name: business.name, industry: business.industry } } : current);
+  };
   const handleInstallApp = async () => {
     if (appInstalled) return;
     if (!installPrompt) {
@@ -3982,10 +4030,21 @@ function App() {
         {!sidebarCollapsed && <div className="brand-text"><strong>hesabu<span>.</span></strong><small>BUSINESS WORKSPACE</small></div>}
         <button className="sidebar-collapse" onClick={() => setSidebarCollapsed(value => !value)} aria-label="Collapse navigation"><PanelLeftClose size={16} /></button>
       </div>
-      <button className="workspace-switcher" onClick={() => navigate('overview')}>
-        <span className="workspace-avatar"><Store size={15} /></span>
-        {!sidebarCollapsed && <><span className="workspace-name"><strong>{data.profile.name}</strong><small>{data.profile.industry}</small></span><ChevronDown size={14} /></>}
-      </button>
+      <div className="workspace-switcher-wrap">
+        <button type="button" className="workspace-switcher" onClick={() => availableWorkspaces.length > 1 ? setWorkspaceMenuOpen(open => !open) : navigate('overview')} aria-haspopup={availableWorkspaces.length > 1 ? 'menu' : undefined} aria-expanded={availableWorkspaces.length > 1 ? workspaceMenuOpen : undefined} title={availableWorkspaces.length > 1 ? 'Switch business workspace' : data.profile.name}>
+          <span className="workspace-avatar"><Store size={15} /></span>
+          {!sidebarCollapsed && <><span className="workspace-name"><strong>{data.profile.name}</strong><small>{availableWorkspaces.length > 1 ? availableWorkspaces.length + ' business workspaces' : data.profile.industry}</small></span><ChevronDown size={14} /></>}
+        </button>
+        {workspaceMenuOpen && availableWorkspaces.length > 1 && <div className={'workspace-switcher-menu ' + (sidebarCollapsed ? 'is-collapsed' : '')} role="menu" aria-label="Choose a business workspace">
+          <div className="workspace-switcher-menu-title">YOUR BUSINESSES</div>
+          {availableWorkspaces.filter(item => item.businesses?.id).map(item => {
+            const business = item.businesses!; const selected = business.id === cloudAccount?.business.id;
+            return <button type="button" role="menuitem" key={business.id} className={selected ? 'is-selected' : ''} disabled={selected} onClick={() => switchWorkspace(item)}>
+              <span><strong>{business.name}</strong><small>{business.industry || 'Business workspace'} · {item.role}</small></span>{selected && <Check size={16} />}
+            </button>;
+          })}
+        </div>}
+      </div>
       <nav className="sidebar-nav">
         {visibleNavGroups.map(group => <div className="nav-group" key={group.title}>
           {!sidebarCollapsed && <div className="nav-group-label">{group.title}</div>}
@@ -4056,8 +4115,8 @@ function App() {
             <Button size="sm" onClick={openAccountCreation}>Use Hesabu for my business <ArrowRight size={13} /></Button>
           </div>
         </div>}
-        {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re offline.</strong> You can still view your saved records. Connect to the internet to record new sales, payments or stock changes.</span></div>}
-        {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
+        {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re viewing saved records.</strong> {lastSyncedAt ? 'Last synced ' + dateTimeLabel(lastSyncedAt) + '. ' : 'The last sync time is unavailable. '}New sales, payments and stock changes are paused until you reconnect. Nothing is posted offline.</span></div>}
+        {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} allowedModules={allowedModules} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
         {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onResolvePayment={resolvePayment} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
         {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
