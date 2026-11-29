@@ -389,7 +389,6 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
           { value: 'walk_in', label: 'Walk-in sale' },
           { value: 'pay_on_delivery', label: 'Pay on delivery' },
           { value: 'credit', label: 'Customer credit / debt' },
-          { value: 'enquiry', label: 'Enquiry / quote only' },
         ]} />
         <div className="sale-type-explainer">
           {saleType === 'walk_in' && 'Payment is recorded now using the method selected below.'}
@@ -460,7 +459,7 @@ function SaleDialog({ products, onClose, onCreate, onAddProduct, cloudMode }: {
       </div>
       <SelectField label="Recorded through" value={source} onChange={value => setSource(value as Invoice['source'])} options={cloudMode
         ? [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'manual', label: 'Manual entry' }]
-        : [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'website', label: 'Website' }, { value: 'hesabu', label: 'Hesabu checkout' }, { value: 'manual', label: 'Manual entry' }]} />
+        : [{ value: 'pos', label: 'Shop counter / POS' }, { value: 'manual', label: 'Manual entry' }]} />
 
       <div className="dialog-total">
         <span><span>Items</span><strong>{items.length}</strong></span>
@@ -757,7 +756,7 @@ function ReceivePurchaseDialog({ order, onClose, onReceive }: {
 function InvoiceDialog({ invoice, onClose, onRequestPayment, cloudMode }: {
   invoice: Invoice; onClose: () => void; onRequestPayment: () => void; cloudMode: boolean;
 }) {
-  return <Modal title={invoice.number} detail={invoice.status === 'draft' ? 'Quote draft. This record does not create a debt or payment.' : 'Invoice record and settlement history.'} onClose={onClose} size="lg">
+  return <Modal title={invoice.number} detail={invoice.status === 'draft' ? 'Saved quote · view-only. Converting a quote into a sale is coming soon.' : 'Invoice record and settlement history.'} onClose={onClose} size="lg">
     <div className="modal-body">
       <div className="invoice-detail-top">
         <div><span className="field-label">{invoice.status === 'draft' ? 'Prepared for' : 'Bill to'}</span><strong>{invoice.customer}</strong><small>{invoice.phone || 'No phone recorded'}</small></div>
@@ -784,7 +783,7 @@ function InvoiceDialog({ invoice, onClose, onRequestPayment, cloudMode }: {
       </div>
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>Close</Button>
-        {invoice.status !== 'draft' && invoiceBalance(invoice) > 0 && <Button onClick={onRequestPayment}><Send size={15} /> {cloudMode ? 'Record payment' : 'Request balance'}</Button>}
+        {invoice.status !== 'draft' && invoiceBalance(invoice) > 0 && <Button onClick={onRequestPayment} disabled={!cloudMode}><Send size={15} /> {cloudMode ? 'Record payment' : 'M-Pesa STK · Coming soon'}</Button>}
       </div>
     </div>
   </Modal>;
@@ -1721,18 +1720,18 @@ function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
   const totalInvoiced = sum(postedInvoices.map(invoice => invoice.total));
   const totalCollected = sum(data.invoices.map(invoice => invoice.paid));
   return <div className="page-stack">
-    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter, on your website or in Hesabu." actions={<Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button>} />
+    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter or is entered directly in Hesabu." actions={<Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Invoiced" value={money(totalInvoiced)} note="All recorded invoices" icon={Receipt} tone="blue" />
       <MetricCard label="Collected" value={money(totalCollected)} note="Payments confirmed" icon={CheckCircle2} tone="green" />
       <MetricCard label="Outstanding" value={money(totalInvoiced - totalCollected)} note="Customer balances" icon={Clock3} tone="amber" />
-      <MetricCard label="Invoices" value={numberText(postedInvoices.length)} note={data.invoices.filter(invoice => invoice.status === 'draft').length + ' saved enquiries'} icon={FileText} tone="slate" />
+      <MetricCard label="Invoices" value={numberText(postedInvoices.length)} note={data.invoices.filter(invoice => invoice.status === 'draft').length + ' saved quotes · conversion coming soon'} icon={FileText} tone="slate" />
     </div>
     <SectionCard title="Invoice register" detail="Search by invoice number, customer or source.">
       <div className="table-toolbar">
         <div className="table-search"><Search size={15} /><input value={search} onChange={event => onSearch(event.target.value)} placeholder="Search invoices…" /></div>
         <div className="filter-control"><Filter size={14} /><select value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="all">All records</option><option value="draft">Enquiries / quotes</option><option value="paid">Paid</option><option value="partial">Part paid</option><option value="sent">Awaiting payment</option>
+          <option value="all">All records</option><option value="draft">Saved quotes · Coming soon</option><option value="paid">Paid</option><option value="partial">Part paid</option><option value="sent">Awaiting payment</option>
         </select></div>
         <span className="table-count">{list.length} records</span>
       </div>
