@@ -197,7 +197,7 @@ test('sales entry supports searchable products, repeat-add quantity and editable
   assert.match(source, /product\.name \+ ' ' \+ product\.sku \+ ' ' \+ product\.category/);
   assert.match(source, /const addProduct = \(product: Product\)/);
   assert.match(source, /const existing = current\.find\(item => item\.productId === product\.id\)/);
-  assert.match(source, /quantity: String\(saleType === 'enquiry' \? nextQuantity : Math\.min\(product\.quantity, nextQuantity\)\)/);
+  assert.match(source, /quantity: String\(Math\.min\(product\.quantity, nextQuantity\)\)/);
   assert.match(source, /onChange=\{event => updateQuantity\(product\.id, event\.target\.value\)\}/);
   assert.doesNotMatch(source, /Math\.max\(1, Number\(value\) \|\| 1\)/);
 });
