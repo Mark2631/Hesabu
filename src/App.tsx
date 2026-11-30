@@ -14,6 +14,7 @@ import { addBusinessDays, businessDate, formatBusinessDate, formatBusinessDateTi
 import { makePublicDemoData } from './demo-data';
 import { buildBusinessInsights } from './business-insights';
 import { createXlsxWorkbook } from './xlsx';
+import PhotoInbox from './PhotoInbox';
 const EMPTY_WORKSPACE_DATA: AppData = {
   profile: {
     name: 'Your business', legalName: '', owner: '', email: '', phone: '',
@@ -3946,6 +3947,7 @@ function App() {
         </div>}
         {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re viewing saved records.</strong> {lastSyncedAt ? 'Last synced ' + dateTimeLabel(lastSyncedAt) + '. ' : 'The last sync time is unavailable. '}New sales, payments and stock changes are paused until you reconnect. Nothing is posted offline.</span></div>}
         {active === 'overview' && <OverviewPage data={data} metrics={metrics} cloudMode={Boolean(cloudAccount)} role={activeMember?.role ?? 'Owner'} allowedModules={allowedModules} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
+        {active === 'overview' && cloudAccount && <PhotoInbox businessId={cloudAccount.business.id} onUploaded={() => notify('Photo saved', 'Your business photo is securely stored and ready for review.')} />}
         {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
         {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
         {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
