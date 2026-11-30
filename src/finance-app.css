@@ -475,3 +475,15 @@ body.modal-open .floating-tools-dock,body.modal-open .assistant-drawer{display:n
 .photo-inbox-extraction strong{font-size:10px}.photo-inbox-extraction span{font-size:9px}.photo-inbox-extraction small{font-size:8px;line-height:1.4;color:#728277}
 .theme-dark .photo-inbox-extraction{background:#1b2a22;color:#e2eee3}
 .theme-dark .photo-inbox-extraction small{color:#b0c0b4}
+
+
+/* Notification centre: insight cards live here rather than on the overview. */
+.notification-center-wrap{position:relative;display:flex;align-items:center}
+.notification-center{position:absolute;z-index:80;top:calc(100% + 13px);right:0;width:min(430px,calc(100vw - 28px));max-height:min(72vh,620px);overflow:auto;border:1px solid #e2e9e1;border-radius:15px;background:#fff;box-shadow:0 16px 48px rgba(19,49,35,.16)}
+.notification-center-heading{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;background:#fff;border-bottom:1px solid #edf1eb}
+.notification-center-heading>div{display:grid;gap:3px}.notification-center-heading strong{font-size:14px;color:#173d32}.notification-center-heading small{font-size:10px;color:#829087}
+.notification-center-heading>button{width:29px;height:29px;display:grid;place-items:center;border:1px solid #e5ebe3;border-radius:8px;background:#fff;color:#53675b}
+.notification-center .business-insight-list{display:grid}.notification-center .business-insight-row{width:100%;text-align:left;border:0;border-bottom:1px solid #edf1eb;background:#fff;padding:13px 15px;cursor:pointer}.notification-center .business-insight-row:last-child{border-bottom:0}.notification-center .business-insight-copy small{white-space:normal;line-height:1.45}
+.notification-center-empty{display:flex;align-items:center;gap:10px;padding:22px 16px;color:#176b55}.notification-center-empty span{display:grid;gap:3px}.notification-center-empty strong{font-size:12px}.notification-center-empty small{font-size:10px;color:#829087}
+.theme-dark .notification-center,.theme-dark .notification-center-heading,.theme-dark .notification-center .business-insight-row{background:#151d27;border-color:#303d4d}.theme-dark .notification-center-heading strong{color:#edf2ee}.theme-dark .notification-center-heading small,.theme-dark .notification-center-empty small{color:#a6b2c0}.theme-dark .notification-center-heading>button{background:#18212d;border-color:#344052;color:#e2e9e4}.theme-dark .notification-center .business-insight-row{border-color:#344052}
+@media(max-width:700px){.notification-center{position:fixed;top:66px;right:10px;width:calc(100vw - 20px);max-height:calc(100dvh - 86px)}}
