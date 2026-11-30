@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, CheckCircle2, FileImage, ImagePlus, LoaderCircle, RefreshCw, UploadCloud } from 'lucide-react';
-import { listBusinessPhotos, uploadBusinessPhoto, type BusinessPhoto } from './lib/supabase';
+import { listBusinessPhotos, updateBusinessPhotoStatus, uploadBusinessPhoto, type BusinessPhoto } from './lib/supabase';
 
 const documentTypes: Array<{ value: BusinessPhoto['document_type']; label: string }> = [
   { value: 'sales_record', label: 'Sales record' },
@@ -39,7 +39,7 @@ function photoStatusLabel(status: BusinessPhoto['processing_status']) {
   return 'Awaiting review';
 }
 
-export default function PhotoInbox({ businessId, onUploaded }: { businessId: string; onUploaded: () => void }) {
+export default function PhotoInbox({ businessId, canReview, onUploaded }: { businessId: string; canReview: boolean; onUploaded: () => void }) {
   const [photos, setPhotos] = useState<BusinessPhoto[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [documentType, setDocumentType] = useState<BusinessPhoto['document_type']>('sales_record');
@@ -49,6 +49,8 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'awaiting_review' | 'reviewed' | 'archived'>('all');
+  const [updatingPhotoId, setUpdatingPhotoId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -80,6 +82,20 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
     }
     setFile(next);
   };
+
+  const changePhotoStatus = async (photo: BusinessPhoto, status: 'reviewed' | 'archived') => {
+    if (!canReview || updatingPhotoId) return;
+    setUpdatingPhotoId(photo.id);
+    setError('');
+    try {
+      await updateBusinessPhotoStatus({ businessId, photoId: photo.id, status });
+      setPhotos(current => current.map(item => item.id === photo.id ? { ...item, processing_status: status } : item));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The photo status could not be updated.');
+    } finally { setUpdatingPhotoId(null); }
+  };
+
+  const visiblePhotos = photos.filter(photo => statusFilter === 'all' || photo.processing_status === statusFilter);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -127,13 +143,19 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
       </div>
     </form>
     <div className="photo-inbox-recent">
-      <div className="photo-inbox-recent-heading"><strong>Recently saved</strong><button type="button" onClick={() => { setLoading(true); listBusinessPhotos(businessId).then(setPhotos).catch(() => setError('Could not refresh the photo list.')).finally(() => setLoading(false)); }} disabled={loading}><RefreshCw size={13} /> Refresh</button></div>
-      {loading ? <p className="photo-inbox-empty">Loading saved photos…</p> : photos.length ? <div className="photo-inbox-grid">
-        {photos.slice(0, 4).map(photo => <a href={photo.signed_url} target="_blank" rel="noreferrer" key={photo.id} className="photo-inbox-card">
-          <img src={photo.signed_url} alt={photo.file_name} loading="lazy" />
-          <span><strong>{documentTypes.find(item => item.value === photo.document_type)?.label ?? 'Business document'}</strong><small>{new Date(photo.created_at).toLocaleDateString('en-KE')} · {photoStatusLabel(photo.processing_status)}</small></span>
-        </a>)}
-      </div> : <p className="photo-inbox-empty"><FileImage size={15} /> No photos saved yet. Start with a receipt or daily sales note.</p>}
+      <div className="photo-inbox-recent-heading"><strong>Photo inbox · {photos.filter(photo => photo.processing_status === 'awaiting_review').length} to review</strong><div className="photo-inbox-tools"><select aria-label="Filter photos" value={statusFilter} onChange={event => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">All photos</option><option value="awaiting_review">To review</option><option value="reviewed">Reviewed</option><option value="archived">Archived</option></select><button type="button" onClick={() => { setLoading(true); listBusinessPhotos(businessId).then(setPhotos).catch(() => setError('Could not refresh the photo list.')).finally(() => setLoading(false)); }} disabled={loading}><RefreshCw size={13} /> Refresh</button></div></div>
+      {loading ? <p className="photo-inbox-empty">Loading saved photos…</p> : visiblePhotos.length ? <div className="photo-inbox-grid">
+        {visiblePhotos.slice(0, 8).map(photo => <article key={photo.id} className="photo-inbox-card">
+          <a href={photo.signed_url} target="_blank" rel="noreferrer" className="photo-inbox-photo-link">
+            <img src={photo.signed_url} alt={photo.file_name} loading="lazy" />
+            <span><strong>{documentTypes.find(item => item.value === photo.document_type)?.label ?? 'Business document'}</strong><small>{new Date(photo.created_at).toLocaleDateString('en-KE')} · {photoStatusLabel(photo.processing_status)}</small></span>
+          </a>
+          {canReview && photo.processing_status !== 'archived' && <div className="photo-inbox-card-actions">
+            {photo.processing_status === 'awaiting_review' && <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'reviewed')}>{updatingPhotoId === photo.id ? 'Saving…' : 'Mark reviewed'}</button>}
+            <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'archived')}>Archive</button>
+          </div>}
+        </article>)}
+      </div> : <p className="photo-inbox-empty"><FileImage size={15} /> {photos.length ? 'No photos match this filter.' : 'No photos saved yet. Start with a receipt or daily sales note.'}</p>}
     </div>
   </section>;
 }
