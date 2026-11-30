@@ -26,7 +26,7 @@ async function optimisePhoto(file: File): Promise<File> {
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
     if (!blob || blob.size >= file.size) return file;
-    const baseName = file.name.replace(/\\.[^.]+$/, '') || 'business-photo';
+    const baseName = file.name.split('.').slice(0, -1).join('.') || 'business-photo';
     return new File([blob], baseName + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
   } finally {
     bitmap.close();
