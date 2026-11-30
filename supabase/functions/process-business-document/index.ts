@@ -170,9 +170,17 @@ Deno.serve(async (request) => {
   if (!claimResponse.ok) return json({ error: "The document could not be prepared for reading." }, 500);
 
   try {
-    const fileResponse = await fetch(supabaseUrl + "/storage/v1/object/" + "business-photos/" + encodePath(document.object_path), {
-      headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+    const signedResponse = await fetch(supabaseUrl + "/storage/v1/object/sign/business-photos/" + encodePath(document.object_path), {
+      method: "POST",
+      headers: serviceHeaders,
+      body: JSON.stringify({ expiresIn: 90 }),
     });
+    if (!signedResponse.ok) throw new Error("The saved image could not be opened.");
+    const signedPayload = await signedResponse.json();
+    const signedPath = signedPayload.signedURL ?? signedPayload.signedUrl;
+    if (typeof signedPath !== "string") throw new Error("A secure image link could not be created.");
+    const signedUrl = signedPath.startsWith("http") ? signedPath : supabaseUrl + "/storage/v1" + (signedPath.startsWith("/") ? signedPath : "/" + signedPath);
+    const fileResponse = await fetch(signedUrl);
     if (!fileResponse.ok) throw new Error("The saved image could not be opened.");
     const bytes = new Uint8Array(await fileResponse.arrayBuffer());
     if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new Error("The saved image is empty or too large.");
