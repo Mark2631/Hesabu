@@ -74,7 +74,7 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
   return <section className="photo-inbox" aria-labelledby="photo-inbox-title">
     <div className="photo-inbox-heading">
       <div className="photo-inbox-icon"><Camera size={18} /></div>
-      <div><h2 id="photo-inbox-title">Capture a business record</h2><p>Take a photo of a receipt, sales note or supplier invoice. You can review it later.</p></div>
+      <div><h2 id="photo-inbox-title">Capture a business record</h2><p>Take a photo of a receipt, sales note or supplier invoice. Automatic reading is not enabled yet; nothing is posted until you record it.</p></div>
       <span className="photo-inbox-count">{photos.length} recent</span>
     </div>
     <form className="photo-inbox-form" onSubmit={submit}>
