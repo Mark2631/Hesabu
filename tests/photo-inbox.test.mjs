@@ -32,3 +32,16 @@ test('photo records remain awaiting review until an explicit workflow is impleme
   assert.match(photo, /Awaiting review/);
   assert.doesNotMatch(photo, /AI extracted|Automatically recorded/);
 });
+
+test('large camera photos are resized and compressed before cloud upload', () => {
+  assert.match(photo, /async function optimisePhoto/);
+  assert.match(photo, /maxDimension = 1800/);
+  assert.match(photo, /canvas\.toBlob\(resolve, 'image\/jpeg', 0\.82\)/);
+  assert.match(photo, /const uploadFile = await optimisePhoto\(file\)/);
+});
+
+test('photo status labels reflect the saved review state', () => {
+  assert.match(photo, /function photoStatusLabel/);
+  assert.match(photo, /status === 'reviewed'/);
+  assert.match(photo, /status === 'archived'/);
+});
