@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, CheckCircle2, FileImage, ImagePlus, LoaderCircle, RefreshCw, UploadCloud } from 'lucide-react';
-import { listBusinessPhotos, updateBusinessPhotoStatus, uploadBusinessPhoto, type BusinessPhoto } from './lib/supabase';
+import { extractBusinessPhoto, listBusinessPhotos, updateBusinessPhotoStatus, uploadBusinessPhoto, type BusinessDocumentExtraction, type BusinessPhoto } from './lib/supabase';
 
 const documentTypes: Array<{ value: BusinessPhoto['document_type']; label: string }> = [
   { value: 'sales_record', label: 'Sales record' },
@@ -51,6 +51,8 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
   const [previewUrl, setPreviewUrl] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'awaiting_review' | 'reviewed' | 'archived'>('all');
   const [updatingPhotoId, setUpdatingPhotoId] = useState<string | null>(null);
+  const [extractions, setExtractions] = useState<Record<string, BusinessDocumentExtraction>>({});
+  const [readingPhotoId, setReadingPhotoId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -93,6 +95,19 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The photo status could not be updated.');
     } finally { setUpdatingPhotoId(null); }
+  };
+
+  const readPhoto = async (photo: BusinessPhoto) => {
+    if (readingPhotoId) return;
+    setReadingPhotoId(photo.id);
+    setError('');
+    try {
+      const extraction = await extractBusinessPhoto({ businessId, documentId: photo.id });
+      setExtractions(current => ({ ...current, [photo.id]: extraction }));
+    } catch (cause) {
+      const status = cause && typeof cause === 'object' && 'status' in cause ? Number((cause as { status?: number }).status) : 0;
+      setError(status === 503 ? 'Google AI reading is not configured yet. Your photo is saved; add the Google AI key when ready.' : cause instanceof Error ? cause.message : 'This document could not be read. Try again later.');
+    } finally { setReadingPhotoId(null); }
   };
 
   const visiblePhotos = photos.filter(photo => statusFilter === 'all' || photo.processing_status === statusFilter);
@@ -151,9 +166,16 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
             <img src={photo.signed_url} alt={photo.file_name} loading="lazy" />
             <span><strong>{documentTypes.find(item => item.value === photo.document_type)?.label ?? 'Business document'}</strong><small>{new Date(photo.created_at).toLocaleDateString('en-KE')} · {photoStatusLabel(photo.processing_status)}</small></span>
           </a>
-          {canReview && photo.processing_status !== 'archived' && <div className="photo-inbox-card-actions">
-            {photo.processing_status === 'awaiting_review' && <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'reviewed')}>{updatingPhotoId === photo.id ? 'Saving…' : 'Mark reviewed'}</button>}
-            <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'archived')}>Archive</button>
+          {photo.processing_status !== 'archived' && <div className="photo-inbox-card-actions">
+            <button type="button" disabled={readingPhotoId === photo.id} onClick={() => void readPhoto(photo)}>{readingPhotoId === photo.id ? 'Reading…' : 'Read with AI'}</button>
+            {canReview && photo.processing_status === 'awaiting_review' && <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'reviewed')}>{updatingPhotoId === photo.id ? 'Saving…' : 'Mark reviewed'}</button>}
+            {canReview && <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'archived')}>Archive</button>}
+          </div>}
+          {extractions[photo.id] && <div className="photo-inbox-extraction">
+            <strong>{extractions[photo.id].merchant || 'Document details'}</strong>
+            <span>{extractions[photo.id].documentDate || 'Date not found'} · {extractions[photo.id].currency} {extractions[photo.id].total || 'Total not found'}</span>
+            <small>{extractions[photo.id].confidence} confidence · Check every detail before recording it</small>
+            {extractions[photo.id].uncertainties.length > 0 && <small>Needs checking: {extractions[photo.id].uncertainties.join('; ')}</small>}
           </div>}
         </article>)}
       </div> : <p className="photo-inbox-empty"><FileImage size={15} /> {photos.length ? 'No photos match this filter.' : 'No photos saved yet. Start with a receipt or daily sales note.'}</p>}
