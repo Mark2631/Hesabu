@@ -1122,3 +1122,28 @@ export async function uploadBusinessPhoto(input: {
     throw new SupabaseRequestError('The photo could not be saved. Please try again.', 0);
   }
 }
+
+
+export async function submitBusinessFeedback(input: {
+  businessId: string;
+  category: 'something_broke' | 'hard_to_use' | 'missing_feature' | 'other';
+  message: string;
+}): Promise<void> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to send feedback.', 401);
+  const message = input.message.trim();
+  if (message.length < 8 || message.length > 1200) {
+    throw new SupabaseRequestError('Write between 8 and 1,200 characters so we can understand the issue.', 400, 'invalid_feedback');
+  }
+  await request<unknown>('rest/v1/business_feedback', {
+    method: 'POST',
+    accessToken: current.access_token,
+    prefer: 'return=minimal',
+    body: {
+      business_id: input.businessId,
+      submitted_by: current.user.id,
+      category: input.category,
+      message,
+    },
+  });
+}
