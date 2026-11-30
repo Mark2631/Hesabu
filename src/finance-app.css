@@ -457,3 +457,15 @@ body.modal-open .floating-tools-dock,body.modal-open .assistant-drawer{display:n
 .theme-dark .pilot-feedback-toggle small,.theme-dark .pilot-feedback-success small{color:#a6b2c0}
 .theme-dark .pilot-feedback-body{border-color:#344052}
 .theme-dark .pilot-feedback-body select,.theme-dark .pilot-feedback-body textarea{background:#18212d;border-color:#344052;color:#e2e9e4}
+
+
+.photo-inbox-tools{display:flex;align-items:center;gap:8px}
+.photo-inbox-tools select{max-width:125px;height:30px;padding:0 8px;border:1px solid #e2e9e1;border-radius:8px;background:#fff;color:#52675b;font-size:10px}
+.photo-inbox-card{display:flex;flex-direction:column}
+.photo-inbox-photo-link{display:grid;color:inherit;text-decoration:none;min-width:0}
+.photo-inbox-card-actions{display:flex;gap:6px;padding:0 7px 7px}
+.photo-inbox-card-actions button{min-height:26px;padding:0 7px;border:1px solid #e4ebe2;border-radius:7px;background:#f8faf6;color:#176b55;font-size:9px;font-weight:700}
+.photo-inbox-card-actions button:disabled{opacity:.5}
+.theme-dark .photo-inbox-tools select{background:#18212d;border-color:#344052;color:#e2e9e4}
+.theme-dark .photo-inbox-card-actions button{background:#19271f;border-color:#3b5946;color:#c7e3cf}
+@media(max-width:560px){.photo-inbox-tools{gap:5px}.photo-inbox-tools select{max-width:105px}.photo-inbox-recent-heading{align-items:flex-start}.photo-inbox-card-actions{flex-wrap:wrap}}
