@@ -494,7 +494,7 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
     });
   };
   return <Modal
-    title={cloudMode ? 'Record a payment' : 'M-Pesa STK · Coming soon'}
+    title={cloudMode ? 'Record a payment' : 'Payments · Coming soon'}
     detail={cloudMode
       ? 'Record money already received against an outstanding customer sale. This does not initiate an M-Pesa STK prompt.'
       : 'Live payment requests are not connected. This sample workspace cannot send or simulate a payment.'}
@@ -772,7 +772,7 @@ function InvoiceDialog({ invoice, onClose, onRequestPayment, cloudMode }: {
       </div>
       <div className="modal-footer">
         <Button variant="ghost" onClick={onClose}>Close</Button>
-        {invoice.status !== 'draft' && invoiceBalance(invoice) > 0 && <Button onClick={onRequestPayment} disabled={!cloudMode}><Send size={15} /> {cloudMode ? 'Record payment' : 'M-Pesa STK · Coming soon'}</Button>}
+        {invoice.status !== 'draft' && invoiceBalance(invoice) > 0 && <Button onClick={onRequestPayment} disabled={!cloudMode}><Send size={15} /> {cloudMode ? 'Record payment' : 'Payments · Coming soon'}</Button>}
       </div>
     </div>
   </Modal>;
@@ -1611,11 +1611,11 @@ function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreate
     role === 'Owner' || role === 'Manager' ? [
       { label: 'Sale', icon: ArrowUpRight, run: onCreateSale },
       { label: 'Expense', icon: ArrowDownLeft, run: onRecordExpense },
-      { label: cloudMode ? 'Payment' : 'M-Pesa STK · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
+      { label: cloudMode ? 'Payment' : 'Payments · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Stock', icon: Package, run: onQuickStock },
     ] : role === 'Sales' ? [
       { label: 'Sale', icon: ArrowUpRight, run: onCreateSale },
-      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
+      { label: cloudMode ? 'Payment' : 'Payments · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Receipt', icon: ArrowDownLeft, run: onRecordReceipt },
       { label: 'Follow up', icon: Receipt, run: () => onNavigate('sales') },
     ] : role === 'Inventory' ? [
@@ -1625,7 +1625,7 @@ function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreate
       { label: 'Suppliers', icon: Truck, run: () => onNavigate('procurement') },
     ] : [
       { label: 'Expense', icon: ArrowDownLeft, run: onRecordExpense },
-      { label: cloudMode ? 'Payment' : 'M-Pesa · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
+      { label: cloudMode ? 'Payment' : 'Payments · Coming soon', icon: Wallet, run: onRecordPayment, disabled: !cloudMode },
       { label: 'Receipt', icon: ArrowDownLeft, run: onRecordReceipt },
       { label: 'Reports', icon: BarChart3, run: () => onNavigate('reports') },
     ];
@@ -1666,15 +1666,6 @@ function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreate
         </div>)}
       </div>
     </section>}
-    {businessInsights.length > 0 && <SectionCard title="Business insights" detail="Practical signals calculated from the records saved in this workspace.">
-      <div className="business-insight-list">
-        {businessInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => onNavigate(insight.action)}>
-          <span className="business-insight-mark" aria-hidden="true" />
-          <span className="business-insight-copy"><strong>{insight.title}</strong><small>{insight.detail}</small></span>
-          <span className="business-insight-action">{insight.actionLabel}<ArrowRight size={14} /></span>
-        </button>)}
-      </div>
-    </SectionCard>}
     <SectionCard title="Recent transactions" detail="Money in, money out and the latest business activity." action={<button className="text-link" onClick={() => onNavigate(role === 'Inventory' ? 'procurement' : 'payments')}>See all <ArrowRight size={13} /></button>}>
       {activity.length ? <div className="recent-activity-list">
         {activity.map(item => <button type="button" className="recent-activity-row" key={item.id}
@@ -1793,7 +1784,7 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onAdd
   return <div className="page-stack">
     <PageHeader title="Payments" description="See what customers have paid and what still needs your attention." actions={<>
       <Button variant="outline" onClick={onAddReceipt}><Plus size={15} /> Record receipt</Button>
-      <Button onClick={onRequestPayment} disabled={!cloudMode}><Plus size={15} /> {cloudMode ? 'Record payment' : 'M-Pesa STK · Coming soon'}</Button>
+      <Button onClick={onRequestPayment} disabled={!cloudMode}><Plus size={15} /> {cloudMode ? 'Record payment' : 'Payments · Coming soon'}</Button>
     </>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Received today" value={money(metrics.collectedToday)} note="Payments recorded today" icon={CircleDollarSign} tone="green" />
@@ -2833,6 +2824,7 @@ function App() {
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<Notice>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -3166,6 +3158,7 @@ function App() {
     || data.teamMembers.find(member => member.role === 'Owner' && member.status === 'active')
     || data.teamMembers.find(member => member.status === 'active');
   const allowedModules = activeMember ? roleAccess[activeMember.role] : roleAccess.Owner;
+  const notificationInsights = buildBusinessInsights(data, today(), allowedModules, activeMember?.role ?? 'Owner');
   const visibleNavGroups = NAV_GROUPS.map(group => ({
     ...group, items: group.items.filter(item => allowedModules.includes(item.id)),
   })).filter(group => group.items.length > 0);
@@ -3239,6 +3232,7 @@ function App() {
       return;
     }
     setActive(section);
+    setNotificationsOpen(false);
     setSearch('');
     setDialog(null);
     setSelectedInvoiceId(null);
@@ -3921,7 +3915,28 @@ function App() {
             {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             <span>{theme === 'dark' ? 'Dark' : 'Light'}</span>
           </button>
-          <button className="notification-button" onClick={() => notify('Operational attention', data.products.filter(product => product.quantity <= product.reorderLevel).length + ' stock items are at or below reorder level.')}><Bell size={17} /><i /></button>
+          <div className="notification-center-wrap">
+            <button type="button" className="notification-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)}><Bell size={17} />{notificationInsights.length > 0 && <i />}</button>
+            {notificationsOpen && <section className="notification-center" aria-label="Business notifications">
+              <div className="notification-center-heading"><div><strong>Notifications</strong><small>Business signals from your saved records</small></div><button type="button" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications"><X size={15} /></button></div>
+              {notificationInsights.length ? <div className="business-insight-list">
+                {notificationInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => navigate(insight.action)}>
+                  <span className="business-insight-mark" aria-hidden="true" />
+                  <span className="business-insight-copy"><strong>{insight.title}</strong><small>{insight.detail}</small></span>
+                  <span className="business-insight-action">{insight.actionLabel}<ArrowRight size={14} /></span>
+                </button>)}
+              </div> : <div className="notification-center-empty"><CheckCircle2 size={18} /><span><strong>All caught up</strong><small>No business signals need attention right now.</small></span></div>}
+            </section>}
+          </div>
+    {businessInsights.length > 0 && <SectionCard title="Business insights" detail="Practical signals calculated from the records saved in this workspace.">
+      <div className="business-insight-list">
+        {businessInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => onNavigate(insight.action)}>
+          <span className="business-insight-mark" aria-hidden="true" />
+          <span className="business-insight-copy"><strong>{insight.title}</strong><small>{insight.detail}</small></span>
+          <span className="business-insight-action">{insight.actionLabel}<ArrowRight size={14} /></span>
+        </button>)}
+      </div>
+    </SectionCard>}
           <div className="topbar-account">
             <button type="button" className="topbar-avatar" aria-label="Open account details" aria-haspopup="menu" aria-expanded={profileMenuOpen} title="Account details" onClick={() => setProfileMenuOpen(open => !open)}><Initials name={activeMember?.name || data.profile.name} /></button>
             {profileMenuOpen && <div className="user-switcher-panel" role="menu" aria-label="Account details">
