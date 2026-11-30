@@ -54,3 +54,13 @@ The atomic-sale and team-invitation release is merged into `main` and deployed t
 ## Inventory movement history
 
 Inventory reads stock movement records for Owner, Manager and Inventory roles. Sales velocity is based on recorded stock movements rather than customer invoices, allowing Inventory staff to perform replenishment work without customer-data access. The full team email directory is restricted to Owners and Managers.
+
+
+## Photo-to-record document reading (pilot)
+
+- Photos are stored in the private `business-photos` bucket. The client compresses large camera images before upload.
+- The `process-business-document` Supabase Edge Function verifies the caller, checks active business membership, reads the private image and calls Gemini server-side.
+- Configure the Edge Function secrets `GOOGLE_GEMINI_API_KEY` and optionally `GOOGLE_GEMINI_MODEL` (default: `gemini-2.5-flash`). Never add either value to a `VITE_*` variable or commit it to Git.
+- Extraction is saved as a draft in `business_documents.extracted_data`. It does not create a sale, expense, payment or stock movement. A person must verify the values and record them through the normal Hesabu workflow.
+- The function allows at most five extraction attempts per document and returns cached results after a successful read.
+- Before enabling this in the live pilot, apply the photo inbox migration and deploy the Edge Function. Validate the function with a test business and an image containing known values.
