@@ -45,7 +45,8 @@ create policy business_documents_update_owner_manager
   using (app_private.has_business_role(business_id, array['owner', 'manager']))
   with check (app_private.has_business_role(business_id, array['owner', 'manager']));
 
-grant select, insert, update on public.business_documents to authenticated;
+grant select, insert on public.business_documents to authenticated;
+grant update (processing_status) on public.business_documents to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('business-photos', 'business-photos', false, 8388608, array['image/jpeg', 'image/png', 'image/webp'])
@@ -77,7 +78,10 @@ create policy business_photos_delete_uploader_or_manager
   using (
     bucket_id = 'business-photos'
     and (
-      (storage.foldername(name))[2] = auth.uid()::text
+      (
+        app_private.is_business_member(((storage.foldername(name))[1])::uuid)
+        and (storage.foldername(name))[2] = auth.uid()::text
+      )
       or app_private.has_business_role(((storage.foldername(name))[1])::uuid, array['owner', 'manager'])
     )
   );
