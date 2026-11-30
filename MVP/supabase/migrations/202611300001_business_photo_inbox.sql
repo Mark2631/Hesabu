@@ -82,4 +82,30 @@ create policy business_photos_delete_uploader_or_manager
     )
   );
 
+
+create table if not exists public.business_feedback (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  submitted_by uuid not null references auth.users(id) on delete restrict,
+  category text not null check (category in ('something_broke', 'hard_to_use', 'missing_feature', 'other')),
+  message text not null check (length(trim(message)) between 8 and 1200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists business_feedback_created_idx
+  on public.business_feedback (created_at desc);
+
+alter table public.business_feedback enable row level security;
+
+drop policy if exists business_feedback_insert_member on public.business_feedback;
+create policy business_feedback_insert_member
+  on public.business_feedback for insert to authenticated
+  with check (
+    submitted_by = auth.uid()
+    and app_private.is_business_member(business_id)
+  );
+
+revoke all on public.business_feedback from anon, public;
+grant insert on public.business_feedback to authenticated;
+
 commit;
