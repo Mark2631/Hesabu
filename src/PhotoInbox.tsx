@@ -9,6 +9,36 @@ const documentTypes: Array<{ value: BusinessPhoto['document_type']; label: strin
   { value: 'other', label: 'Other business document' },
 ];
 
+
+async function optimisePhoto(file: File): Promise<File> {
+  if (typeof createImageBitmap !== 'function') return file;
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(file); } catch { return file; }
+  try {
+    const maxDimension = 1800;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 900 * 1024) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    if (!blob || blob.size >= file.size) return file;
+    const baseName = file.name.replace(/\\.[^.]+$/, '') || 'business-photo';
+    return new File([blob], baseName + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+  } finally {
+    bitmap.close();
+  }
+}
+
+function photoStatusLabel(status: BusinessPhoto['processing_status']) {
+  if (status === 'reviewed') return 'Reviewed';
+  if (status === 'archived') return 'Archived';
+  return 'Awaiting review';
+}
+
 export default function PhotoInbox({ businessId, onUploaded }: { businessId: string; onUploaded: () => void }) {
   const [photos, setPhotos] = useState<BusinessPhoto[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -57,7 +87,7 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
     setBusy(true);
     setError('');
     try {
-      await uploadBusinessPhoto({ businessId, file, documentType, note });
+      const uploadFile = await optimisePhoto(file);\n      await uploadBusinessPhoto({ businessId, file: uploadFile, documentType, note });
       setFile(null);
       setNote('');
       if (inputRef.current) inputRef.current.value = '';
@@ -81,7 +111,7 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
       <input ref={inputRef} className="photo-inbox-file-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
         onChange={event => chooseFile(event.target.files?.[0] ?? null)} aria-label="Choose a business photo" />
       {!file ? <button type="button" className="photo-inbox-pick" onClick={() => inputRef.current?.click()}>
-        <span><ImagePlus size={19} /></span><strong>Take photo or choose image</strong><small>JPG, PNG or WebP · up to 8 MB</small>
+        <span><ImagePlus size={19} /></span><strong>Take photo or choose image</strong><small>JPG, PNG or WebP · photos are compressed before upload</small>
       </button> : <div className="photo-inbox-selected">
         <img src={previewUrl} alt="Selected business document preview" />
         <div><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(1)} MB · Ready to upload</small><button type="button" onClick={() => { setFile(null); if (inputRef.current) inputRef.current.value = ''; }}>Change photo</button></div>
@@ -101,7 +131,7 @@ export default function PhotoInbox({ businessId, onUploaded }: { businessId: str
       {loading ? <p className="photo-inbox-empty">Loading saved photos…</p> : photos.length ? <div className="photo-inbox-grid">
         {photos.slice(0, 4).map(photo => <a href={photo.signed_url} target="_blank" rel="noreferrer" key={photo.id} className="photo-inbox-card">
           <img src={photo.signed_url} alt={photo.file_name} loading="lazy" />
-          <span><strong>{documentTypes.find(item => item.value === photo.document_type)?.label ?? 'Business document'}</strong><small>{new Date(photo.created_at).toLocaleDateString('en-KE')} · Awaiting review</small></span>
+          <span><strong>{documentTypes.find(item => item.value === photo.document_type)?.label ?? 'Business document'}</strong><small>{new Date(photo.created_at).toLocaleDateString('en-KE')} · {photoStatusLabel(photo.processing_status)}</small></span>
         </a>)}
       </div> : <p className="photo-inbox-empty"><FileImage size={15} /> No photos saved yet. Start with a receipt or daily sales note.</p>}
     </div>
