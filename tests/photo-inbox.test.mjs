@@ -48,9 +48,9 @@ test('photo status labels reflect the saved review state', () => {
 
 test('photo review status updates are scoped to the current business and photo', () => {
   assert.match(supabase, /export async function updateBusinessPhotoStatus/);
-  assert.match(supabase, /id: 'eq\\.' \\+ input\\.photoId/);
-  assert.match(supabase, /business_id: 'eq\\.' \\+ input\\.businessId/);
-  assert.match(supabase, /processing_status: input\\.status/);
-  assert.match(photo, /canReview && photo\\.processing_status !== 'archived'/);
+  assert.match(supabase, /id: 'eq\.' \+ input\.photoId/);
+  assert.match(supabase, /business_id: 'eq\.' \+ input\.businessId/);
+  assert.match(supabase, /processing_status: input\.status/);
+  assert.match(photo, /canReview && photo\.processing_status !== 'archived'/);
   assert.match(migration, /business_documents_update_owner_manager/);
 });
