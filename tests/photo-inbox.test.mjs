@@ -54,3 +54,11 @@ test('photo review status updates are scoped to the current business and photo',
   assert.match(photo, /canReview && photo\.processing_status !== 'archived'/);
   assert.match(migration, /business_documents_update_owner_manager/);
 });
+
+test('server-side document extraction never posts to the ledger', () => {
+  assert.match(readFileSync(new URL('../supabase/functions/process-business-document/index.ts', import.meta.url), 'utf8'), /GOOGLE_GEMINI_API_KEY/);
+  assert.match(readFileSync(new URL('../supabase/functions/process-business-document/index.ts', import.meta.url), 'utf8'), /business_members/);
+  assert.match(readFileSync(new URL('../supabase/functions/process-business-document/index.ts', import.meta.url), 'utf8'), /extracted_data: extraction/);
+  assert.doesNotMatch(readFileSync(new URL('../supabase/functions/process-business-document/index.ts', import.meta.url), 'utf8'), /postCloudSale|postCloudExpense|invoices\?\(/);
+  assert.match(migration, /extracted_data jsonb/);
+});
