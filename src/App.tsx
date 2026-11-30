@@ -1540,6 +1540,35 @@ function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreate
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
   const businessInsights = buildBusinessInsights(data, today(), allowedModules, role);
 
+  const setupTasks = role === 'Owner' || role === 'Manager' ? [
+    {
+      id: 'product',
+      title: 'Add your first product',
+      detail: 'Create a catalogue item and enter the quantity you currently have.',
+      complete: data.products.length > 0,
+      action: 'Add product',
+      run: onCreateProduct,
+    },
+    {
+      id: 'sale',
+      title: 'Record your first sale',
+      detail: data.products.length ? 'Record a real sale to update your business records.' : 'Add a product first; you can then record a sale.',
+      complete: postedInvoices.length > 0,
+      action: data.products.length ? 'Record sale' : 'Add product',
+      run: data.products.length ? onCreateSale : onCreateProduct,
+    },
+    {
+      id: 'expense',
+      title: 'Record a business expense',
+      detail: 'Capture a real operating cost so your cash position is more complete.',
+      complete: data.expenses.length > 0,
+      action: 'Add expense',
+      run: onRecordExpense,
+    },
+  ] : [];
+  const completedSetupTasks = setupTasks.filter(task => task.complete).length;
+  const remainingSetupTasks = setupTasks.filter(task => !task.complete);
+
   type RecentActivity = {
     id: string; title: string; detail: string; time: string;
     amount: number | null; direction: 'in' | 'out' | 'neutral';
@@ -1622,6 +1651,19 @@ function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreate
         </button>)}
       </div>
     </section>
+    {remainingSetupTasks.length > 0 && <section className="workspace-setup" aria-labelledby="workspace-setup-title">
+      <div className="workspace-setup-heading">
+        <div><span className="eyebrow">FIRST STEPS</span><h3 id="workspace-setup-title">Get your business running</h3><p>Use your own records to set up the workspace. You can complete these steps in any order.</p></div>
+        <span className="workspace-setup-progress">{completedSetupTasks}/3 done</span>
+      </div>
+      <div className="workspace-setup-list">
+        {remainingSetupTasks.map((task, index) => <div className="workspace-setup-row" key={task.id}>
+          <span className="workspace-setup-number">{index + 1}</span>
+          <span className="workspace-setup-copy"><strong>{task.title}</strong><small>{task.detail}</small></span>
+          <button type="button" onClick={task.run}>{task.action}<ArrowRight size={14} /></button>
+        </div>)}
+      </div>
+    </section>}
     {businessInsights.length > 0 && <SectionCard title="Business insights" detail="Practical signals calculated from the records saved in this workspace.">
       <div className="business-insight-list">
         {businessInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => onNavigate(insight.action)}>
