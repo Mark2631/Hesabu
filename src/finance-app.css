@@ -469,3 +469,9 @@ body.modal-open .floating-tools-dock,body.modal-open .assistant-drawer{display:n
 .theme-dark .photo-inbox-tools select{background:#18212d;border-color:#344052;color:#e2e9e4}
 .theme-dark .photo-inbox-card-actions button{background:#19271f;border-color:#3b5946;color:#c7e3cf}
 @media(max-width:560px){.photo-inbox-tools{gap:5px}.photo-inbox-tools select{max-width:105px}.photo-inbox-recent-heading{align-items:flex-start}.photo-inbox-card-actions{flex-wrap:wrap}}
+
+
+.photo-inbox-extraction{display:grid;gap:4px;padding:8px 9px;margin:0 7px 7px;border-radius:8px;background:#f5f8f1;color:#29483a}
+.photo-inbox-extraction strong{font-size:10px}.photo-inbox-extraction span{font-size:9px}.photo-inbox-extraction small{font-size:8px;line-height:1.4;color:#728277}
+.theme-dark .photo-inbox-extraction{background:#1b2a22;color:#e2eee3}
+.theme-dark .photo-inbox-extraction small{color:#b0c0b4}
