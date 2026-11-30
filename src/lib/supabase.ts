@@ -1027,6 +1027,8 @@ export interface BusinessPhoto {
   processing_status: 'awaiting_review' | 'reviewed' | 'archived';
   created_at: string;
   signed_url: string;
+  extraction_status: 'not_started' | 'processing' | 'ready' | 'failed';
+  extracted_data: BusinessDocumentExtraction | null;
 }
 
 const BUSINESS_PHOTO_BUCKET = 'business-photos';
@@ -1036,7 +1038,7 @@ export async function listBusinessPhotos(businessId: string): Promise<BusinessPh
   const current = await validSession();
   if (!current) throw new SupabaseRequestError('Sign in again to view business photos.', 401);
   const query = new URLSearchParams({
-    select: 'id,document_type,file_name,note,processing_status,created_at,object_path',
+    select: 'id,document_type,file_name,note,processing_status,created_at,object_path,extraction_status,extracted_data',
     business_id: 'eq.' + businessId,
     order: 'created_at.desc',
     limit: '6',
