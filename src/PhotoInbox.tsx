@@ -58,7 +58,7 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
     let active = true;
     setLoading(true);
     listBusinessPhotos(businessId)
-      .then(rows => { if (active) { setPhotos(rows); setError(''); } })
+      .then(rows => { if (active) { setPhotos(rows); setExtractions(Object.fromEntries(rows.filter(row => row.extraction_status === 'ready' && row.extracted_data).map(row => [row.id, row.extracted_data!]))); setError(''); } })
       .catch(() => { if (active) setError('Photo inbox is not available yet. Check that the photo inbox database setup has been applied.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -171,11 +171,14 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
             {canReview && photo.processing_status === 'awaiting_review' && <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'reviewed')}>{updatingPhotoId === photo.id ? 'Saving…' : 'Mark reviewed'}</button>}
             {canReview && <button type="button" disabled={updatingPhotoId === photo.id} onClick={() => void changePhotoStatus(photo, 'archived')}>Archive</button>}
           </div>}
-          {extractions[photo.id] && <div className="photo-inbox-extraction">
-            <strong>{extractions[photo.id].merchant || 'Document details'}</strong>
-            <span>{extractions[photo.id].documentDate || 'Date not found'} · {extractions[photo.id].currency} {extractions[photo.id].total || 'Total not found'}</span>
-            <small>{extractions[photo.id].confidence} confidence · Check every detail before recording it</small>
-            {extractions[photo.id].uncertainties.length > 0 && <small>Needs checking: {extractions[photo.id].uncertainties.join('; ')}</small>}
+          {(extractions[photo.id] || photo.extraction_status === 'failed') && <div className="photo-inbox-extraction">
+            {extractions[photo.id] ? <>
+              <strong>{extractions[photo.id].merchant || 'Document details'}</strong>
+              <span>{extractions[photo.id].documentDate || 'Date not found'} · {extractions[photo.id].currency} {extractions[photo.id].total || 'Total not found'}</span>
+              <small>{extractions[photo.id].confidence} confidence · Check every detail before recording it</small>
+              {extractions[photo.id].items.slice(0, 4).map((item, index) => <small key={index}>{item.name || 'Item'} · {item.quantity || 'Qty ?'} × {item.unitPrice || 'Price ?'} = {item.lineTotal || 'Total ?'}</small>)}
+              {extractions[photo.id].uncertainties.length > 0 && <small>Needs checking: {extractions[photo.id].uncertainties.join('; ')}</small>}
+            </> : <small>Previous reading failed. You can retry.</small>}
           </div>}
         </article>)}
       </div> : <p className="photo-inbox-empty"><FileImage size={15} /> {photos.length ? 'No photos match this filter.' : 'No photos saved yet. Start with a receipt or daily sales note.'}</p>}
