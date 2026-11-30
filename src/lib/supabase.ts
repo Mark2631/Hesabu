@@ -1147,3 +1147,14 @@ export async function submitBusinessFeedback(input: {
     },
   });
 }
+
+
+export async function updateBusinessPhotoStatus(input: { businessId: string; photoId: string; status: BusinessPhoto['processing_status'] }): Promise<void> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to update a business photo.', 401);
+  if (!['reviewed', 'archived'].includes(input.status)) throw new SupabaseRequestError('Choose a valid review status.', 400, 'invalid_photo_status');
+  const query = new URLSearchParams({ id: 'eq.' + input.photoId, business_id: 'eq.' + input.businessId });
+  await request<unknown>('rest/v1/business_documents?' + query.toString(), {
+    method: 'PATCH', accessToken: current.access_token, prefer: 'return=minimal', body: { processing_status: input.status },
+  });
+}
