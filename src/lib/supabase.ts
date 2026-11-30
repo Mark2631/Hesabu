@@ -1158,3 +1158,31 @@ export async function updateBusinessPhotoStatus(input: { businessId: string; pho
     method: 'PATCH', accessToken: current.access_token, prefer: 'return=minimal', body: { processing_status: input.status },
   });
 }
+
+
+export interface BusinessDocumentExtraction {
+  documentType: BusinessPhoto['document_type'];
+  merchant: string;
+  documentDate: string;
+  currency: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  paymentMethod: string;
+  reference: string;
+  items: Array<{ name: string; quantity: string; unitPrice: string; lineTotal: string }>;
+  notes: string;
+  uncertainties: string[];
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export async function extractBusinessPhoto(input: { businessId: string; documentId: string }): Promise<BusinessDocumentExtraction> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to read this document.', 401);
+  const result = await request<{ extraction: BusinessDocumentExtraction }>('functions/v1/process-business-document', {
+    method: 'POST',
+    accessToken: current.access_token,
+    body: input,
+  });
+  return result.extraction;
+}
