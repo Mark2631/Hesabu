@@ -112,4 +112,18 @@ create policy business_feedback_insert_member
 revoke all on public.business_feedback from anon, public;
 grant insert on public.business_feedback to authenticated;
 
+
+alter table public.business_documents
+  add column if not exists extraction_status text not null default 'not_started'
+    check (extraction_status in ('not_started', 'processing', 'ready', 'failed')),
+  add column if not exists extraction_attempts integer not null default 0
+    check (extraction_attempts >= 0 and extraction_attempts <= 5),
+  add column if not exists extraction_started_at timestamptz,
+  add column if not exists extracted_at timestamptz,
+  add column if not exists extraction_error text,
+  add column if not exists extracted_data jsonb;
+
+comment on column public.business_documents.extracted_data is
+  'AI-generated suggestions from the source image. Never posted automatically to the business ledger.';
+
 commit;
