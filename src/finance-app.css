@@ -357,3 +357,33 @@ button,input,select,textarea{font-family:inherit}
 /* Keep floating tools out of active data-entry dialogs on compact screens. */
 body.modal-open .floating-tools-dock,body.modal-open .assistant-drawer{display:none!important}
 .mobile-bottom-nav button svg{display:block;flex:none}
+
+
+/* First-run checklist: concise actions grounded in the new workspace's real records. */
+.workspace-setup{background:var(--surface,#fff);border:1px solid var(--border,#e7ece8);border-radius:16px;padding:18px 20px;display:grid;gap:14px}
+.workspace-setup-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.workspace-setup-heading h3{margin:4px 0 4px;font-size:17px;font-weight:650;color:var(--text,#17211c)}
+.workspace-setup-heading p{margin:0;color:var(--muted,#748078);font-size:13px;line-height:1.5;max-width:540px}
+.workspace-setup-progress{flex:none;border:1px solid var(--border,#e7ece8);border-radius:999px;padding:5px 9px;color:var(--muted,#68766d);font-size:11px;font-weight:650;white-space:nowrap}
+.workspace-setup-list{display:grid}
+.workspace-setup-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border,#edf0ed)}
+.workspace-setup-number{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#eef5e9;color:#285c3e;font-size:12px;font-weight:700}
+.workspace-setup-copy{min-width:0;display:grid;gap:3px}
+.workspace-setup-copy strong{font-size:13px;color:var(--text,#17211c);font-weight:650}
+.workspace-setup-copy small{font-size:12px;line-height:1.45;color:var(--muted,#748078)}
+.workspace-setup-row>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 10px;border:1px solid var(--border,#dfe6df);border-radius:9px;background:var(--surface,#fff);color:var(--text,#1b2b22);font-size:12px;font-weight:650;white-space:nowrap}
+.workspace-setup-row>button:hover{border-color:#86a98d;background:#f7faf6}
+.theme-dark .workspace-setup{background:#151d27;border-color:#303d4d}
+.theme-dark .workspace-setup-heading h3,.theme-dark .workspace-setup-copy strong{color:#edf2ee}
+.theme-dark .workspace-setup-heading p,.theme-dark .workspace-setup-copy small{color:#a6b2c0}
+.theme-dark .workspace-setup-progress,.theme-dark .workspace-setup-row>button{background:#18212d;border-color:#344052;color:#e2e9e4}
+.theme-dark .workspace-setup-number{background:#20392d;color:#bfe6c8}
+@media(max-width:560px){
+ .workspace-setup{padding:15px 14px;border-radius:13px}
+ .workspace-setup-heading{gap:8px}
+ .workspace-setup-heading h3{font-size:16px}
+ .workspace-setup-heading p{font-size:12px}
+ .workspace-setup-row{grid-template-columns:26px minmax(0,1fr);gap:9px}
+ .workspace-setup-number{width:24px;height:24px}
+ .workspace-setup-row>button{grid-column:2;justify-self:start;min-height:32px}
+}
