@@ -2,9 +2,9 @@
 
 ## Current release checks
 
-Current code branch: `feature/full-hesabu-audit-improvements`.
+Current code branch: `pilot/30-business-readiness` (preview only; not merged to `main`).
 
-- [x] GitHub Actions passed: 81/81 tests, TypeScript check, production build and production dependency audit (0 vulnerabilities).
+- [x] Preview build passed: 99/99 automated tests, TypeScript project build and Vite production build. This verifies the code build, not live Supabase end-to-end behaviour.
 - [x] Confirmed the connected Hesabu Supabase project is active and healthy.
 - [x] Confirmed all nine expected database migrations are recorded on the project.
 - [x] Inspected the public schema: all public tables have RLS enabled; no anonymous table grants or anonymous execution grants on the business-operation RPCs were found.
@@ -13,7 +13,8 @@ Current code branch: `feature/full-hesabu-audit-improvements`.
 - [ ] Complete live signup, login, password recovery, owner setup and invited-staff acceptance in an isolated test environment.
 - [ ] Exercise owner, manager, sales, inventory and finance permissions with separate test identities.
 - [ ] Complete live sale, payment, receipt matching, expense, purchase receipt and supplier-payment cycles, then reconcile the resulting records.
-- [ ] Inspect browser network traffic and verify the current Hesabu production-project preview end to end.
+- [ ] Inspect browser network traffic and verify the preview end to end using separate owner and staff test accounts.
+- [ ] Apply the additive photo-inbox migration only in an isolated Supabase environment first; production database remains unchanged.
 
 The CI suite is automated unit and source-contract testing. It does **not** create Auth users, execute the tenant-isolation SQL, or prove that live browser flows work against Supabase. A temporary Supabase branch was quoted at USD 0.01344 per hour; do not create it without the user's approval.
 
@@ -72,6 +73,24 @@ Create two test businesses with separate owners and at least one staff account.
 - [ ] Form fields are comfortable to tap; focus and validation states are visible.
 - [ ] Reduced-motion preference is respected.
 - [ ] Empty, loading, error and offline states are tested.
+
+
+## Photo inbox and document-reading pilot checks
+
+- [ ] Apply `202611300001_business_photo_inbox.sql` in an isolated Supabase environment.
+- [ ] Confirm the `business-photos` bucket is private and limits uploads to JPG, PNG and WebP up to 8 MB.
+- [ ] Upload a camera photo as a staff member; confirm the image is compressed before transfer and stored under that business's folder.
+- [ ] Confirm a different business cannot list, download or delete the image.
+- [ ] Confirm staff can upload and view their business's images but cannot mark them reviewed or archive them.
+- [ ] Confirm owner/manager can mark a photo reviewed or archive it.
+- [ ] Deploy `process-business-document` with `GOOGLE_GEMINI_API_KEY` stored only as a Supabase Function secret.
+- [ ] Test a known receipt and compare merchant, date, line items and total against the source image.
+- [ ] Test blurry handwriting and verify uncertainties are surfaced rather than silently guessed.
+- [ ] Confirm repeated reads return cached extraction and the five-attempt limit is enforced.
+- [ ] Confirm extraction never creates or posts invoices, expenses, payments or stock movements.
+- [ ] Confirm a missing Google key gives a clear not-configured message and leaves the uploaded photo intact.
+
+The migration and Edge Function are committed to the preview branch but have **not** been applied/deployed to the live Supabase project. AI extraction is therefore not yet operational.
 
 ## Release gate
 
