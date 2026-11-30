@@ -51,7 +51,7 @@ test('photo review status updates are scoped to the current business and photo',
   assert.match(supabase, /id: 'eq\.' \+ input\.photoId/);
   assert.match(supabase, /business_id: 'eq\.' \+ input\.businessId/);
   assert.match(supabase, /processing_status: input\.status/);
-  assert.match(photo, /canReview && photo\.processing_status !== 'archived'/);
+  assert.match(photo, /canReview && photo\.processing_status === 'awaiting_review'/);
   assert.match(migration, /business_documents_update_owner_manager/);
 });
 
