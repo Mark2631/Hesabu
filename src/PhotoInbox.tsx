@@ -103,7 +103,8 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
     setBusy(true);
     setError('');
     try {
-      const uploadFile = await optimisePhoto(file);\n      await uploadBusinessPhoto({ businessId, file: uploadFile, documentType, note });
+      const uploadFile = await optimisePhoto(file);
+      await uploadBusinessPhoto({ businessId, file: uploadFile, documentType, note });
       setFile(null);
       setNote('');
       if (inputRef.current) inputRef.current.value = '';
