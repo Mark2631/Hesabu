@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Camera, CheckCircle2, FileImage, ImagePlus, LoaderCircle, RefreshCw, UploadCloud } from 'lucide-react';
+import { listBusinessPhotos, uploadBusinessPhoto, type BusinessPhoto } from './lib/supabase';
+
+const documentTypes: Array<{ value: BusinessPhoto['document_type']; label: string }> = [
+  { value: 'sales_record', label: 'Sales record' },
+  { value: 'expense_receipt', label: 'Expense receipt' },
+  { value: 'supplier_invoice', label: 'Supplier invoice' },
+  { value: 'other', label: 'Other business document' },
+];
+
+export default function PhotoInbox({ businessId, onUploaded }: { businessId: string; onUploaded: () => void }) {
+  const [photos, setPhotos] = useState<BusinessPhoto[]>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const [documentType, setDocumentType] = useState<BusinessPhoto['document_type']>('sales_record');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    listBusinessPhotos(businessId)
+      .then(rows => { if (active) { setPhotos(rows); setError(''); } })
+      .catch(() => { if (active) setError('Photo inbox is not available yet. Check that the photo inbox database setup has been applied.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [businessId]);
+
+  useEffect(() => {
+    if (!file) { setPreviewUrl(''); return; }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const chooseFile = (next: File | null) => {
+    setError('');
+    if (!next) { setFile(null); return; }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(next.type)) {
+      setError('Choose a JPG, PNG or WebP photo.');
+      return;
+    }
+    if (next.size > 8 * 1024 * 1024) {
+      setError('This photo is larger than 8 MB. Choose a smaller image.');
+      return;
+    }
+    setFile(next);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!file || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await uploadBusinessPhoto({ businessId, file, documentType, note });
+      setFile(null);
+      setNote('');
+      if (inputRef.current) inputRef.current.value = '';
+      const rows = await listBusinessPhotos(businessId);
+      setPhotos(rows);
+      onUploaded();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The photo could not be saved. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <section className="photo-inbox" aria-labelledby="photo-inbox-title">
+    <div className="photo-inbox-heading">
+      <div className="photo-inbox-icon"><Camera size={18} /></div>
+      <div><h2 id="photo-inbox-title">Capture a business record</h2><p>Take a photo of a receipt, sales note or supplier invoice. You can review it later.</p></div>
+      <span className="photo-inbox-count">{photos.length} recent</span>
+    </div>
+    <form className="photo-inbox-form" onSubmit={submit}>
+      <input ref={inputRef} className="photo-inbox-file-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+        onChange={event => chooseFile(event.target.files?.[0] ?? null)} aria-label="Choose a business photo" />
+      {!file ? <button type="button" className="photo-inbox-pick" onClick={() => inputRef.current?.click()}>
+        <span><ImagePlus size={19} /></span><strong>Take photo or choose image</strong><small>JPG, PNG or WebP · up to 8 MB</small>
+      </button> : <div className="photo-inbox-selected">
+        <img src={previewUrl} alt="Selected business document preview" />
+        <div><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(1)} MB · Ready to upload</small><button type="button" onClick={() => { setFile(null); if (inputRef.current) inputRef.current.value = ''; }}>Change photo</button></div>
+      </div>}
+      <div className="photo-inbox-fields">
+        <label><span>What is this?</span><select value={documentType} onChange={event => setDocumentType(event.target.value as BusinessPhoto['document_type'])}>{documentTypes.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+        <label><span>Note (optional)</span><input value={note} onChange={event => setNote(event.target.value)} placeholder="e.g. Monday cash sales" maxLength={160} /></label>
+      </div>
+      {error && <p className="photo-inbox-error" role="alert">{error}</p>}
+      <div className="photo-inbox-actions">
+        <span><CheckCircle2 size={14} /> Private to this business</span>
+        <button type="submit" disabled={!file || busy}>{busy ? <><LoaderCircle size={15} className="is-spinning" /> Uploading…</> : <><UploadCloud size={15} /> Save photo</>}</button>
+      </div>
+    </form>
+    <div className="photo-inbox-recent">
+      <div className="photo-inbox-recent-heading"><strong>Recently saved</strong><button type="button" onClick={() => { setLoading(true); listBusinessPhotos(businessId).then(setPhotos).catch(() => setError('Could not refresh the photo list.')).finally(() => setLoading(false)); }} disabled={loading}><RefreshCw size={13} /> Refresh</button></div>
+      {loading ? <p className="photo-inbox-empty">Loading saved photos…</p> : photos.length ? <div className="photo-inbox-grid">
+        {photos.slice(0, 4).map(photo => <a href={photo.signed_url} target="_blank" rel="noreferrer" key={photo.id} className="photo-inbox-card">
+          <img src={photo.signed_url} alt={photo.file_name} loading="lazy" />
+          <span><strong>{documentTypes.find(item => item.value === photo.document_type)?.label ?? 'Business document'}</strong><small>{new Date(photo.created_at).toLocaleDateString('en-KE')} · Awaiting review</small></span>
+        </a>)}
+      </div> : <p className="photo-inbox-empty"><FileImage size={15} /> No photos saved yet. Start with a receipt or daily sales note.</p>}
+    </div>
+  </section>;
+}
