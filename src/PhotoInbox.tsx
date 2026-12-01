@@ -143,7 +143,7 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
       <input ref={inputRef} className="photo-inbox-file-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
         onChange={event => chooseFile(event.target.files?.[0] ?? null)} aria-label="Choose a business photo" />
       {!file ? <button type="button" className="photo-inbox-pick" onClick={() => inputRef.current?.click()}>
-        <span><ImagePlus size={19} /></span><strong>Photograph a page or choose image</strong><small>JPG, PNG or WebP · photos are compressed before upload</small>
+        <span><ImagePlus size={19} /></span><strong>Take photo or choose image</strong><small>JPG, PNG or WebP · photos are compressed before upload</small>
       </button> : <div className="photo-inbox-selected">
         <img src={previewUrl} alt="Selected business document preview" />
         <div><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(1)} MB · Ready to upload</small><button type="button" onClick={() => { setFile(null); if (inputRef.current) inputRef.current.value = ''; }}>Change photo</button></div>
