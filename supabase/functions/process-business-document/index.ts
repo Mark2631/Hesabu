@@ -38,6 +38,21 @@ const extractionSchema = {
     total: { type: "string", description: "Final total as printed, or an empty string." },
     paymentMethod: { type: "string" },
     reference: { type: "string" },
+    transactions: {
+      type: "array",
+      description: "Every distinct business activity recorded on the page. One row per transaction; never combine separate sales.",
+      items: {
+        type: "object",
+        properties: {
+          activityType: { type: "string", enum: ["sale", "expense", "purchase", "stock_in", "stock_out", "customer_credit", "customer_payment", "supplier_payment", "other"] },
+          date: { type: "string" }, description: { type: "string" }, counterparty: { type: "string" },
+          quantity: { type: "string" }, unit: { type: "string" }, unitPrice: { type: "string" },
+          amount: { type: "string" }, paymentMethod: { type: "string" }, reference: { type: "string" },
+          notes: { type: "string" }, confidence: { type: "string", enum: ["low", "medium", "high"] }
+        },
+        required: ["activityType", "date", "description", "counterparty", "quantity", "unit", "unitPrice", "amount", "paymentMethod", "reference", "notes", "confidence"]
+      }
+    },
     items: {
       type: "array",
       items: {
@@ -55,7 +70,7 @@ const extractionSchema = {
     uncertainties: { type: "array", items: { type: "string" } },
     confidence: { type: "string", enum: ["low", "medium", "high"] },
   },
-  required: ["documentType", "merchant", "documentDate", "currency", "subtotal", "tax", "total", "paymentMethod", "reference", "items", "notes", "uncertainties", "confidence"],
+  required: ["documentType", "merchant", "documentDate", "currency", "subtotal", "tax", "total", "paymentMethod", "reference", "transactions", "items", "notes", "uncertainties", "confidence"],
 };
 
 function cleanExtraction(value: unknown) {
@@ -69,6 +84,19 @@ function cleanExtraction(value: unknown) {
       quantity: typeof row.quantity === "string" ? row.quantity.slice(0, 40) : "",
       unitPrice: typeof row.unitPrice === "string" ? row.unitPrice.slice(0, 40) : "",
       lineTotal: typeof row.lineTotal === "string" ? row.lineTotal.slice(0, 40) : "",
+    };
+  }) : [];
+  const transactions = Array.isArray(source.transactions) ? source.transactions.slice(0, 100).map((raw) => {
+    const row = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+    const field = (key: string) => typeof row[key] === "string" ? String(row[key]).slice(0, 240) : "";
+    const types = ["sale", "expense", "purchase", "stock_in", "stock_out", "customer_credit", "customer_payment", "supplier_payment", "other"];
+    return {
+      activityType: types.includes(field("activityType")) ? field("activityType") : "other",
+      date: field("date"), description: field("description"), counterparty: field("counterparty"),
+      quantity: field("quantity"), unit: field("unit"), unitPrice: field("unitPrice"),
+      amount: field("amount"), paymentMethod: field("paymentMethod"), reference: field("reference"),
+      notes: field("notes"),
+      confidence: ["low", "medium", "high"].includes(field("confidence")) ? field("confidence") : "low",
     };
   }) : [];
   const documentType = ["sales_record", "expense_receipt", "supplier_invoice", "other"].includes(String(source.documentType))
@@ -85,6 +113,7 @@ function cleanExtraction(value: unknown) {
     paymentMethod: text("paymentMethod"),
     reference: text("reference"),
     items,
+    transactions,
     notes: text("notes"),
     uncertainties: Array.isArray(source.uncertainties) ? source.uncertainties.slice(0, 12).map(item => String(item).slice(0, 240)) : [],
     confidence,
@@ -186,11 +215,14 @@ Deno.serve(async (request) => {
     if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new Error("The saved image is empty or too large.");
 
     const prompt = [
-      "You are reading a photographed business document for a Kenyan small business.",
-      "Extract only information visibly present. Do not guess missing values or invent line items.",
-      "Return the requested JSON structure. Use empty strings for unknown text values.",
-      "Preserve amount digits and decimal places as printed. Do not calculate or correct totals.",
-      "Identify whether this is a sales record, expense receipt, supplier invoice or other document.",
+      "You are reading a photographed business record for a small business.",
+      "It may be a handwritten daily trading book, cashbook, expense book, stock book, customer credit ledger, supplier ledger, receipt or invoice.",
+      "Extract EVERY distinct transaction visible into the transactions array. One row per transaction, preserving page order. A page may contain many transactions.",
+      "Classify each as sale, expense, purchase, stock_in, stock_out, customer_credit, customer_payment, supplier_payment or other.",
+      "For a daily sales book, each sale row is a separate transaction. Never collapse all rows into one daily total.",
+      "Extract only visible information. Never invent dates, people, items, quantities, amounts or payment methods. Use empty strings when unknown.",
+      "Preserve amount digits as written. Do not calculate or silently correct totals. Report discrepancies in uncertainties.",
+      "A customer credit sale and its later payment are separate activities. A payment entry is not automatically a new sale.",
       "If handwriting or a number is unclear, add a short uncertainty note and lower confidence.",
       "Do not treat this document as proof that a payment happened. Do not infer payment status.",
       "This is an extraction draft for a human to check; never create or post accounting records.",
