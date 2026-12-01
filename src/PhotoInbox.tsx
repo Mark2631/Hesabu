@@ -3,7 +3,7 @@ import { Camera, CheckCircle2, FileImage, ImagePlus, LoaderCircle, RefreshCw, Up
 import { extractBusinessPhoto, listBusinessPhotos, updateBusinessPhotoStatus, uploadBusinessPhoto, type BusinessDocumentExtraction, type BusinessPhoto } from './lib/supabase';
 
 const documentTypes: Array<{ value: BusinessPhoto['document_type']; label: string }> = [
-  { value: 'sales_record', label: 'Sales record' },
+  { value: 'sales_record', label: 'Daily sales book / trading record' },
   { value: 'expense_receipt', label: 'Expense receipt' },
   { value: 'supplier_invoice', label: 'Supplier invoice' },
   { value: 'other', label: 'Other business document' },
@@ -136,14 +136,14 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
   return <section className="photo-inbox" aria-labelledby="photo-inbox-title">
     <div className="photo-inbox-heading">
       <div className="photo-inbox-icon"><Camera size={18} /></div>
-      <div><h2 id="photo-inbox-title">Capture a business record</h2><p>Take a photo of a receipt, sales note or supplier invoice. Automatic reading is not enabled yet; nothing is posted until you record it.</p></div>
+      <div><h2 id="photo-inbox-title">Capture a business record</h2><p>Photograph a daily sales book, expense note, stock record or receipt. AI extracts individual activities for review; nothing is posted without your approval.</p></div>
       <span className="photo-inbox-count">{photos.length} recent</span>
     </div>
     <form className="photo-inbox-form" onSubmit={submit}>
       <input ref={inputRef} className="photo-inbox-file-input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
         onChange={event => chooseFile(event.target.files?.[0] ?? null)} aria-label="Choose a business photo" />
       {!file ? <button type="button" className="photo-inbox-pick" onClick={() => inputRef.current?.click()}>
-        <span><ImagePlus size={19} /></span><strong>Take photo or choose image</strong><small>JPG, PNG or WebP · photos are compressed before upload</small>
+        <span><ImagePlus size={19} /></span><strong>Photograph a page or choose image</strong><small>JPG, PNG or WebP · photos are compressed before upload</small>
       </button> : <div className="photo-inbox-selected">
         <img src={previewUrl} alt="Selected business document preview" />
         <div><strong>{file.name}</strong><small>{(file.size / 1024 / 1024).toFixed(1)} MB · Ready to upload</small><button type="button" onClick={() => { setFile(null); if (inputRef.current) inputRef.current.value = ''; }}>Change photo</button></div>
@@ -176,6 +176,17 @@ export default function PhotoInbox({ businessId, canReview, onUploaded }: { busi
               <strong>{extractions[photo.id].merchant || 'Document details'}</strong>
               <span>{extractions[photo.id].documentDate || 'Date not found'} · {extractions[photo.id].currency} {extractions[photo.id].total || 'Total not found'}</span>
               <small>{extractions[photo.id].confidence} confidence · Check every detail before recording it</small>
+              {extractions[photo.id].transactions?.length > 0 && <>
+                <strong>{extractions[photo.id].transactions.length} activities detected</strong>
+                <div className="photo-inbox-transaction-list">
+                  {extractions[photo.id].transactions.slice(0, 12).map((transaction, index) => <div className="photo-inbox-transaction" key={index}>
+                    <span><b>{transaction.activityType.replaceAll('_', ' ')}</b><small>{transaction.date || 'Date unclear'} · {transaction.description || 'Description unclear'}</small></span>
+                    <strong>{transaction.amount ? (extractions[photo.id].currency || 'KES') + ' ' + transaction.amount : 'Amount unclear'}</strong>
+                    <small>{transaction.counterparty || 'No party identified'} · {transaction.paymentMethod || 'Payment method unclear'} · {transaction.confidence} confidence</small>
+                  </div>)}
+                  {extractions[photo.id].transactions.length > 12 && <small>And {extractions[photo.id].transactions.length - 12} more activities detected.</small>}
+                </div>
+              </>}
               {extractions[photo.id].items.slice(0, 4).map((item, index) => <small key={index}>{item.name || 'Item'} · {item.quantity || 'Qty ?'} × {item.unitPrice || 'Price ?'} = {item.lineTotal || 'Total ?'}</small>)}
               {extractions[photo.id].uncertainties.length > 0 && <small>Needs checking: {extractions[photo.id].uncertainties.join('; ')}</small>}
             </> : <small>Previous reading failed. You can retry.</small>}
