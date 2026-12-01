@@ -500,3 +500,16 @@ body.modal-open .floating-tools-dock,body.modal-open .assistant-drawer{display:n
 .theme-dark .photo-inbox-transaction{background:#18212d;border-color:#344052}
 .theme-dark .photo-inbox-transaction>strong{color:#edf2ee}
 .theme-dark .photo-inbox-transaction>span>small,.theme-dark .photo-inbox-transaction>small{color:#a6b2c0}
+
+/* Payment notification review */
+.payment-message-label{display:grid;gap:7px}
+.payment-message-label>span{font-size:11px;font-weight:700;color:#52645a}
+.payment-message-label textarea{width:100%;resize:vertical;min-height:100px;padding:12px;border:1px solid #dfe7df;border-radius:10px;background:#fff;color:#1e3027;font:inherit;font-size:12px;line-height:1.5}
+.payment-message-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.payment-message-fields>span{display:grid;gap:3px;padding:9px 10px;border:1px solid #e5ebe3;border-radius:8px;background:#f8faf7;min-width:0}
+.payment-message-fields small{font-size:10px;color:#738078}
+.payment-message-fields b{font-size:12px;overflow-wrap:anywhere}
+.payment-message-result>button{margin-top:10px}
+.theme-dark .payment-message-label>span,.theme-dark .payment-message-fields small{color:#a6b2c0}
+.theme-dark .payment-message-label textarea,.theme-dark .payment-message-fields>span{background:#18212d;border-color:#344052;color:#edf2ee}
+@media(min-width:760px){.payment-message-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
