@@ -495,7 +495,7 @@ function StkDialog({ invoices, initialInvoiceId, onClose, onCreate, cloudMode }:
     });
   };
   return <Modal
-    title={cloudMode ? 'Record a payment' : 'Payments · Coming soon'}
+    title={cloudMode ? 'Record a payment' : 'M-Pesa STK · Coming soon'}
     detail={cloudMode
       ? 'Record money already received against an outstanding customer sale. This does not initiate an M-Pesa STK prompt.'
       : 'Live payment requests are not connected. This sample workspace cannot send or simulate a payment.'}
