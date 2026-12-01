@@ -1017,3 +1017,213 @@ export async function saveCloudWhatsAppDestination(businessId: string, phone: st
     throw new SupabaseRequestError('The saved WhatsApp destination did not match the number entered. Reload settings and try again.', 502);
   }
 }
+
+
+export interface BusinessPhoto {
+  id: string;
+  document_type: 'sales_record' | 'expense_receipt' | 'supplier_invoice' | 'other';
+  file_name: string;
+  note: string | null;
+  processing_status: 'awaiting_review' | 'reviewed' | 'archived';
+  created_at: string;
+  signed_url: string;
+  extraction_status: 'not_started' | 'processing' | 'ready' | 'failed';
+  extracted_data: BusinessDocumentExtraction | null;
+}
+
+const BUSINESS_PHOTO_BUCKET = 'business-photos';
+const BUSINESS_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+
+export async function listBusinessPhotos(businessId: string): Promise<BusinessPhoto[]> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to view business photos.', 401);
+  const query = new URLSearchParams({
+    select: 'id,document_type,file_name,note,processing_status,created_at,object_path,extraction_status,extracted_data',
+    business_id: 'eq.' + businessId,
+    order: 'created_at.desc',
+    limit: '6',
+  });
+  const rows = await request<Array<Omit<BusinessPhoto, 'signed_url'> & { object_path: string }>>(
+    'rest/v1/business_documents?' + query.toString(),
+    { accessToken: current.access_token },
+  );
+  return Promise.all(rows.map(async row => {
+    const signed = await request<{ signedURL?: string; signedUrl?: string }>(
+      'storage/v1/object/sign/' + BUSINESS_PHOTO_BUCKET + '/' + row.object_path.split('/').map(encodeURIComponent).join('/'),
+      { method: 'POST', accessToken: current.access_token, body: { expiresIn: 3600 } },
+    );
+    const signedPath = signed.signedURL ?? signed.signedUrl;
+    if (!signedPath) throw new SupabaseRequestError('A secure photo link could not be created.', 502);
+    const signedUrl = signedPath.startsWith('http')
+      ? signedPath
+      : projectUrl + '/storage/v1' + (signedPath.startsWith('/') ? signedPath : '/' + signedPath);
+    return { ...row, signed_url: signedUrl };
+  }));
+}
+
+export async function uploadBusinessPhoto(input: {
+  businessId: string;
+  file: File;
+  documentType: BusinessPhoto['document_type'];
+  note: string;
+}): Promise<void> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to upload a business photo.', 401);
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(input.file.type)) {
+    throw new SupabaseRequestError('Choose a JPG, PNG or WebP image.', 415, 'unsupported_photo_type');
+  }
+  if (input.file.size <= 0 || input.file.size > BUSINESS_PHOTO_MAX_BYTES) {
+    throw new SupabaseRequestError('Choose an image smaller than 8 MB.', 413, 'photo_size_limit');
+  }
+
+  const extension = input.file.type === 'image/png' ? 'png' : input.file.type === 'image/webp' ? 'webp' : 'jpg';
+  const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-80) || 'business-photo.' + extension;
+  const objectPath = input.businessId + '/' + current.user.id + '/' + crypto.randomUUID() + '-' + safeName;
+  const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+  let uploaded = false;
+  try {
+    const response = await fetch(projectUrl + '/storage/v1/object/' + BUSINESS_PHOTO_BUCKET + '/' + encodedPath, {
+      method: 'POST',
+      headers: {
+        apikey: publishableKey,
+        Authorization: 'Bearer ' + current.access_token,
+        'Content-Type': input.file.type,
+        'Cache-Control': '3600',
+        'x-upsert': 'false',
+      },
+      body: input.file,
+    });
+    if (!response.ok) throw new SupabaseRequestError('The photo could not be uploaded. Check your connection and try again.', response.status);
+    uploaded = true;
+    await request<unknown>('rest/v1/business_documents', {
+      method: 'POST',
+      accessToken: current.access_token,
+      prefer: 'return=minimal',
+      body: {
+        business_id: input.businessId,
+        uploaded_by: current.user.id,
+        object_path: objectPath,
+        file_name: safeName,
+        content_type: input.file.type,
+        size_bytes: input.file.size,
+        document_type: input.documentType,
+        note: input.note.trim() || null,
+        processing_status: 'awaiting_review',
+      },
+    });
+  } catch (error) {
+    if (uploaded) {
+      try {
+        await fetch(projectUrl + '/storage/v1/object/' + BUSINESS_PHOTO_BUCKET + '/' + encodedPath, {
+          method: 'DELETE',
+          headers: { apikey: publishableKey, Authorization: 'Bearer ' + current.access_token },
+        });
+      } catch { /* Keep the original failure; cleanup is best effort. */ }
+    }
+    if (error instanceof SupabaseRequestError) throw error;
+    throw new SupabaseRequestError('The photo could not be saved. Please try again.', 0);
+  }
+}
+
+
+export async function submitBusinessFeedback(input: {
+  businessId: string;
+  category: 'something_broke' | 'hard_to_use' | 'missing_feature' | 'other';
+  message: string;
+}): Promise<void> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to send feedback.', 401);
+  const message = input.message.trim();
+  if (message.length < 8 || message.length > 1200) {
+    throw new SupabaseRequestError('Write between 8 and 1,200 characters so we can understand the issue.', 400, 'invalid_feedback');
+  }
+  await request<unknown>('rest/v1/business_feedback', {
+    method: 'POST',
+    accessToken: current.access_token,
+    prefer: 'return=minimal',
+    body: {
+      business_id: input.businessId,
+      submitted_by: current.user.id,
+      category: input.category,
+      message,
+    },
+  });
+}
+
+
+export async function updateBusinessPhotoStatus(input: { businessId: string; photoId: string; status: BusinessPhoto['processing_status'] }): Promise<void> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to update a business photo.', 401);
+  if (!['reviewed', 'archived'].includes(input.status)) throw new SupabaseRequestError('Choose a valid review status.', 400, 'invalid_photo_status');
+  const query = new URLSearchParams({ id: 'eq.' + input.photoId, business_id: 'eq.' + input.businessId });
+  await request<unknown>('rest/v1/business_documents?' + query.toString(), {
+    method: 'PATCH', accessToken: current.access_token, prefer: 'return=minimal', body: { processing_status: input.status },
+  });
+}
+
+
+export interface BusinessDocumentTransaction {
+  activityType: 'sale' | 'expense' | 'purchase' | 'stock_in' | 'stock_out' | 'customer_credit' | 'customer_payment' | 'supplier_payment' | 'other';
+  date: string;
+  description: string;
+  counterparty: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  amount: string;
+  paymentMethod: string;
+  reference: string;
+  notes: string;
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export interface BusinessDocumentExtraction {
+  documentType: BusinessPhoto['document_type'];
+  merchant: string;
+  documentDate: string;
+  currency: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  paymentMethod: string;
+  reference: string;
+  items: Array<{ name: string; quantity: string; unitPrice: string; lineTotal: string }>;
+  transactions: BusinessDocumentTransaction[];
+  notes: string;
+  uncertainties: string[];
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export async function extractBusinessPhoto(input: { businessId: string; documentId: string }): Promise<BusinessDocumentExtraction> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to read this document.', 401);
+  const result = await request<{ extraction: BusinessDocumentExtraction }>('functions/v1/process-business-document', {
+    method: 'POST',
+    accessToken: current.access_token,
+    body: input,
+  });
+  return result.extraction;
+}
+
+
+export interface ParsedPaymentMessage {
+  amount: number | null;
+  reference: string;
+  payer: string;
+  phone: string;
+  occurredAt: string;
+  provider: string;
+  transactionType: 'incoming' | 'outgoing' | 'unknown';
+  confidence: 'low' | 'medium' | 'high';
+  uncertainties: string[];
+}
+
+export async function parsePaymentMessage(input: { businessId: string; message: string }): Promise<{ extraction: ParsedPaymentMessage; duplicate: boolean }> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to read a payment message.', 401);
+  return request<{ extraction: ParsedPaymentMessage; duplicate: boolean }>('functions/v1/parse-payment-message', {
+    method: 'POST',
+    accessToken: current.access_token,
+    body: input,
+  });
+}
