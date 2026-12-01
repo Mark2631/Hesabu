@@ -1519,13 +1519,13 @@ function FloatingAssistant({
 }
 
 function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
-  void allowedModules;
   data: AppData; metrics: ReturnType<typeof getMetrics>; cloudMode: boolean; role: TeamRole; allowedModules: ModuleKey[];
   onCreateSale: () => void; onCreateProduct: () => void;
   onNavigate: (section: ModuleKey) => void; onSelectInvoice: (id: string) => void;
   onRecordExpense: () => void; onRecordPayment: () => void; onRecordReceipt: () => void;
   onCreatePurchase: () => void; onQuickStock: () => void;
 }) {
+  void allowedModules;
   const postedInvoices = data.invoices.filter(invoice => invoice.status !== 'draft');
   const chartDays = Array.from({ length: 7 }, (_, index) => addDays(today(), index - 6));
   const stockProducts = [...data.products].sort((a, b) => b.quantity - a.quantity).slice(0, 7);
