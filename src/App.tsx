@@ -1519,6 +1519,7 @@ function FloatingAssistant({
 }
 
 function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreateSale, onCreateProduct, onNavigate, onSelectInvoice, onRecordExpense, onRecordPayment, onRecordReceipt, onCreatePurchase, onQuickStock }: {
+  void allowedModules;
   data: AppData; metrics: ReturnType<typeof getMetrics>; cloudMode: boolean; role: TeamRole; allowedModules: ModuleKey[];
   onCreateSale: () => void; onCreateProduct: () => void;
   onNavigate: (section: ModuleKey) => void; onSelectInvoice: (id: string) => void;
