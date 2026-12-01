@@ -1162,6 +1162,21 @@ export async function updateBusinessPhotoStatus(input: { businessId: string; pho
 }
 
 
+export interface BusinessDocumentTransaction {
+  activityType: 'sale' | 'expense' | 'purchase' | 'stock_in' | 'stock_out' | 'customer_credit' | 'customer_payment' | 'supplier_payment' | 'other';
+  date: string;
+  description: string;
+  counterparty: string;
+  quantity: string;
+  unit: string;
+  unitPrice: string;
+  amount: string;
+  paymentMethod: string;
+  reference: string;
+  notes: string;
+  confidence: 'low' | 'medium' | 'high';
+}
+
 export interface BusinessDocumentExtraction {
   documentType: BusinessPhoto['document_type'];
   merchant: string;
@@ -1173,6 +1188,7 @@ export interface BusinessDocumentExtraction {
   paymentMethod: string;
   reference: string;
   items: Array<{ name: string; quantity: string; unitPrice: string; lineTotal: string }>;
+  transactions: BusinessDocumentTransaction[];
   notes: string;
   uncertainties: string[];
   confidence: 'low' | 'medium' | 'high';
