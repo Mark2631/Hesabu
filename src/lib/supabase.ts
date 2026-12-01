@@ -1204,3 +1204,26 @@ export async function extractBusinessPhoto(input: { businessId: string; document
   });
   return result.extraction;
 }
+
+
+export interface ParsedPaymentMessage {
+  amount: number | null;
+  reference: string;
+  payer: string;
+  phone: string;
+  occurredAt: string;
+  provider: string;
+  transactionType: 'incoming' | 'outgoing' | 'unknown';
+  confidence: 'low' | 'medium' | 'high';
+  uncertainties: string[];
+}
+
+export async function parsePaymentMessage(input: { businessId: string; message: string }): Promise<{ extraction: ParsedPaymentMessage; duplicate: boolean }> {
+  const current = await validSession();
+  if (!current) throw new SupabaseRequestError('Sign in again to read a payment message.', 401);
+  return request<{ extraction: ParsedPaymentMessage; duplicate: boolean }>('functions/v1/parse-payment-message', {
+    method: 'POST',
+    accessToken: current.access_token,
+    body: input,
+  });
+}
