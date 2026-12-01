@@ -1541,7 +1541,6 @@ function OverviewPage({ data, metrics, cloudMode, role, allowedModules, onCreate
   ));
   const unsettled = postedInvoices.filter(invoice => invoiceBalance(invoice) > 0)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 3);
-  const businessInsights = buildBusinessInsights(data, today(), allowedModules, role);
 
   const setupTasks = role === 'Owner' || role === 'Manager' ? [
     {
@@ -3929,15 +3928,6 @@ function App() {
               </div> : <div className="notification-center-empty"><CheckCircle2 size={18} /><span><strong>All caught up</strong><small>No business signals need attention right now.</small></span></div>}
             </section>}
           </div>
-    {businessInsights.length > 0 && <SectionCard title="Business insights" detail="Practical signals calculated from the records saved in this workspace.">
-      <div className="business-insight-list">
-        {businessInsights.map(insight => <button type="button" className={'business-insight-row is-' + insight.level} key={insight.id} onClick={() => onNavigate(insight.action)}>
-          <span className="business-insight-mark" aria-hidden="true" />
-          <span className="business-insight-copy"><strong>{insight.title}</strong><small>{insight.detail}</small></span>
-          <span className="business-insight-action">{insight.actionLabel}<ArrowRight size={14} /></span>
-        </button>)}
-      </div>
-    </SectionCard>}
           <div className="topbar-account">
             <button type="button" className="topbar-avatar" aria-label="Open account details" aria-haspopup="menu" aria-expanded={profileMenuOpen} title="Account details" onClick={() => setProfileMenuOpen(open => !open)}><Initials name={activeMember?.name || data.profile.name} /></button>
             {profileMenuOpen && <div className="user-switcher-panel" role="menu" aria-label="Account details">
