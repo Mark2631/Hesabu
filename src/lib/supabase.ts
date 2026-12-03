@@ -1149,6 +1149,30 @@ export async function uploadBusinessDocument(
   }
 }
 
+export async function deleteBusinessDocument(document: BusinessDocumentRecord): Promise<void> {
+  const session = await validSession();
+  if (!session) throw new SupabaseRequestError('Sign in again before deleting this upload.', 401);
+
+  const storageResponse = await fetch(projectUrl + '/storage/v1/object/business-photos', {
+    method: 'DELETE',
+    headers: {
+      apikey: publishableKey,
+      Authorization: 'Bearer ' + session.access_token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prefixes: [document.object_path] }),
+  });
+  if (!storageResponse.ok && storageResponse.status !== 404) {
+    throw new SupabaseRequestError('The stored file could not be removed. Refresh and try again.', storageResponse.status);
+  }
+
+  await request('rest/v1/business_documents?id=eq.' + encodeURIComponent(document.id), {
+    method: 'DELETE',
+    accessToken: session.access_token,
+    prefer: 'return=minimal',
+  });
+}
+
 export async function processBusinessDocument(
   businessId: string,
   documentId: string,
