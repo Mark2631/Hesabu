@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, Clock3, FileImage, FileText, LoaderCircle, RefreshCw, UploadCloud } from 'lucide-react';
+import {
+  listBusinessDocuments, processBusinessDocument, uploadBusinessDocument,
+  type BusinessDocumentExtraction, type BusinessDocumentRecord,
+} from './lib/supabase';
+
+type Props = {
+  businessId?: string;
+  demoMode: boolean;
+  onNotify: (title: string, detail?: string) => void;
+};
+
+const demoExtraction: BusinessDocumentExtraction = {
+  documentType: 'sales_record',
+  merchant: 'Sample neighbourhood shop',
+  documentDate: '2026-12-02',
+  currency: 'KES',
+  subtotal: '1850',
+  tax: '',
+  total: '1850',
+  paymentMethod: '',
+  reference: '',
+  items: [],
+  transactions: [
+    { activityType: 'sale', date: '2026-12-02', description: 'Daily counter sales', counterparty: 'Walk-in customer', quantity: '1', unit: 'transaction', unitPrice: '1250', amount: '1250', paymentMethod: 'Cash', reference: '', notes: 'Illustrative demo extraction', confidence: 'high' },
+    { activityType: 'expense', date: '2026-12-02', description: 'Shop transport', counterparty: 'Local transport', quantity: '', unit: '', unitPrice: '', amount: '600', paymentMethod: 'Cash', reference: '', notes: 'Illustrative demo extraction', confidence: 'medium' },
+  ],
+  notes: 'This is example data to demonstrate the review process. It was not read from the uploaded file.',
+  uncertainties: ['The sample result is illustrative and does not represent AI recognition.'],
+  confidence: 'medium',
+};
+
+function statusLabel(status: BusinessDocumentRecord['extraction_status']) {
+  return status === 'ready' ? 'Ready for review'
+    : status === 'processing' ? 'Reading document'
+    : status === 'failed' ? 'Could not read'
+    : 'Uploaded';
+}
+
+export default function DocumentInbox({ businessId, demoMode, onNotify }: Props) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [documents, setDocuments] = useState<BusinessDocumentRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [readingId, setReadingId] = useState('');
+  const [documentType, setDocumentType] = useState<BusinessDocumentRecord['document_type']>('sales_record');
+  const [note, setNote] = useState('');
+  const [selected, setSelected] = useState<BusinessDocumentRecord | null>(null);
+  const [localError, setLocalError] = useState('');
+
+  const refresh = async () => {
+    if (demoMode || !businessId) return;
+    setLoading(true);
+    try {
+      const rows = await listBusinessDocuments(businessId);
+      setDocuments(rows);
+    } catch {
+      setLocalError('We could not load your document inbox. Refresh and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void refresh(); }, [businessId, demoMode]);
+
+  const readDocument = async (document: BusinessDocumentRecord) => {
+    if (demoMode || !businessId) {
+      setSelected({ ...document, extracted_data: demoExtraction, extraction_status: 'ready' });
+      return;
+    }
+    setReadingId(document.id);
+    setLocalError('');
+    try {
+      await processBusinessDocument(businessId, document.id);
+      await refresh();
+      const updated = (await listBusinessDocuments(businessId)).find(item => item.id === document.id);
+      if (updated) setSelected(updated);
+      onNotify('Document read', 'Check every extracted amount and transaction before recording it.');
+    } catch {
+      await refresh();
+      setLocalError('The file is safely uploaded, but the reader could not process it. Check that the Gemini service is configured, then retry.');
+    } finally {
+      setReadingId('');
+    }
+  };
+
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      setLocalError('Choose a JPG, PNG, WebP image or PDF.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setLocalError('This file is larger than 8 MB. Compress it or take a clearer, smaller photo.');
+      return;
+    }
+    if (demoMode) {
+      const row: BusinessDocumentRecord = {
+        id: 'demo-' + Date.now(), business_id: 'demo', uploaded_by: 'demo',
+        object_path: '', file_name: file.name, content_type: file.type, size_bytes: file.size,
+        document_type: documentType, note: note || null, processing_status: 'awaiting_review',
+        extraction_status: 'ready', extraction_attempts: 0, extraction_error: null,
+        extracted_data: demoExtraction, created_at: new Date().toISOString(),
+      };
+      setDocuments(current => [row, ...current]);
+      setSelected(row);
+      setNote('');
+      onNotify('Demo file added', 'The sample extraction is illustrative. Your file stays in this browser session and is not sent to Gemini.');
+      return;
+    }
+    if (!businessId) {
+      setLocalError('Choose a business workspace before uploading.');
+      return;
+    }
+    if (!navigator.onLine) {
+      setLocalError('You are offline. Reconnect to upload this file; your existing business records remain available.');
+      return;
+    }
+    setUploading(true);
+    setLocalError('');
+    try {
+      const saved = await uploadBusinessDocument(businessId, file, documentType, note);
+      setDocuments(current => [saved, ...current]);
+      setSelected(saved);
+      setNote('');
+      onNotify('File saved securely', 'Hesabu is preparing the document for reading.');
+      await readDocument(saved);
+    } catch {
+      setLocalError('The upload could not be completed. Check your connection and access, then try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const extraction = selected?.extracted_data;
+  return <div className="documents-page">
+    <div className="documents-intro">
+      <div>
+        <span className="documents-eyebrow">BUSINESS RECORDS INBOX</span>
+        <h1>Bring your books into Hesabu.</h1>
+        <p>Photograph a page from your sales book, expense book or stock register. Hesabu reads the entries and prepares them for your review.</p>
+      </div>
+      <div className="documents-promise"><CheckCircle2 size={18} /><span><strong>Your original stays safe</strong><small>Nothing is posted to your accounts without your review.</small></span></div>
+    </div>
+
+    <section className="documents-upload-panel">
+      <div className="documents-upload-icon"><UploadCloud size={24} /></div>
+      <div className="documents-upload-copy">
+        <h2>Upload a business record</h2>
+        <p>Choose a clear photo or PDF of a handwritten book, receipt, supplier invoice or stock sheet.</p>
+        <div className="documents-file-rules"><span>JPG, PNG, WebP or PDF</span><span>Maximum 8 MB</span><span>Private to your business</span></div>
+      </div>
+      <label className="documents-type-field">
+        <span>Record type</span>
+        <select value={documentType} onChange={event => setDocumentType(event.target.value as BusinessDocumentRecord['document_type'])}>
+          <option value="sales_record">Sales or cashbook</option>
+          <option value="expense_receipt">Expense receipt</option>
+          <option value="supplier_invoice">Supplier invoice</option>
+          <option value="other">Stock book or other</option>
+        </select>
+      </label>
+      <label className="documents-note-field">
+        <span>Note (optional)</span>
+        <input value={note} onChange={event => setNote(event.target.value)} placeholder="e.g. Monday sales, page 4" maxLength={500} />
+      </label>
+      <input ref={inputRef} className="documents-hidden-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={handleFile} />
+      <button type="button" className="documents-upload-button" disabled={uploading} onClick={() => inputRef.current?.click()}>
+        {uploading ? <><LoaderCircle size={17} className="documents-spin" /> Uploading and reading…</> : <><UploadCloud size={17} /> Choose image or PDF</>}
+      </button>
+      {demoMode && <p className="documents-demo-note">Demo mode: uploads stay in this browser session. The example extraction is simulated and is not sent to Gemini.</p>}
+    </section>
+
+    {localError && <div className="documents-error" role="alert"><AlertCircle size={17} />{localError}</div>}
+
+    <div className="documents-workspace">
+      <section className="documents-list-panel">
+        <div className="documents-panel-heading">
+          <div><h2>Recent uploads</h2><p>{demoMode ? 'Sample workspace · temporary files' : 'Private records belonging to this business'}</p></div>
+          {!demoMode && <button type="button" className="documents-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15} /> Refresh</button>}
+        </div>
+        {loading ? <div className="documents-empty"><LoaderCircle className="documents-spin" size={22} /> Loading documents…</div>
+          : documents.length === 0 ? <div className="documents-empty"><FileText size={24} /><strong>No records uploaded yet</strong><span>Your uploaded pages and receipts will appear here.</span></div>
+          : <div className="documents-list">{documents.map(document => <button type="button" key={document.id} className={'documents-row ' + (selected?.id === document.id ? 'is-selected' : '')} onClick={() => setSelected(document)}>
+            <span className="documents-row-icon">{document.content_type === 'application/pdf' ? <FileText size={19} /> : <FileImage size={19} />}</span>
+            <span className="documents-row-copy"><strong>{document.file_name}</strong><small>{document.document_type.replaceAll('_', ' ')} · {(document.size_bytes / 1024).toFixed(0)} KB</small></span>
+            <span className={'documents-status documents-status-' + document.extraction_status}>{document.extraction_status === 'ready' ? <CheckCircle2 size={13} /> : document.extraction_status === 'processing' ? <Clock3 size={13} /> : <AlertCircle size={13} />}{statusLabel(document.extraction_status)}</span>
+          </button>)}</div>}
+      </section>
+
+      <section className="documents-review-panel">
+        <div className="documents-panel-heading"><div><h2>Extraction review</h2><p>Check the information before it enters your books.</p></div></div>
+        {!selected ? <div className="documents-empty"><FileText size={24} /><strong>Select an uploaded record</strong><span>Extracted transactions and uncertain handwriting will appear here.</span></div>
+          : <div className="documents-review">
+            <div className="documents-review-file"><span>{selected.content_type === 'application/pdf' ? <FileText size={19} /> : <FileImage size={19} />}</span><div><strong>{selected.file_name}</strong><small>{new Date(selected.created_at).toLocaleString('en-KE')}</small></div></div>
+            {extraction ? <>
+              <div className="documents-review-summary"><span><small>Document confidence</small><strong>{extraction.confidence}</strong></span><span><small>Transactions found</small><strong>{extraction.transactions.length}</strong></span><span><small>Document total</small><strong>{extraction.currency || 'KSh'} {extraction.total || 'Not stated'}</strong></span></div>
+              <div className="documents-transactions">
+                <h3>Suggested entries</h3>
+                {extraction.transactions.length ? extraction.transactions.map((transaction, index) => <div className="documents-transaction" key={index}>
+                  <span className="documents-transaction-kind">{transaction.activityType.replaceAll('_', ' ')}</span>
+                  <span className="documents-transaction-copy"><strong>{transaction.description || 'Unclear entry'}</strong><small>{transaction.date || 'Date not clear'} · {transaction.counterparty || 'No counterparty identified'}</small></span>
+                  <strong className="documents-transaction-amount">{transaction.amount ? 'KSh ' + Number(transaction.amount.replace(/,/g, '')).toLocaleString('en-KE') : 'Check amount'}</strong>
+                  <span className={'documents-confidence confidence-' + transaction.confidence}>{transaction.confidence} confidence</span>
+                </div>) : <p className="documents-muted">No separate transactions were detected. Check the original page and document notes.</p>}
+              </div>
+              {extraction.uncertainties.length > 0 && <div className="documents-uncertainties"><strong>Needs a closer look</strong><ul>{extraction.uncertainties.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+              <p className="documents-safety-note">Review every date, amount, name and transaction. This is a draft, not an accounting entry.</p>
+            </> : <div className="documents-read-prompt"><AlertCircle size={20} /><strong>{selected.extraction_status === 'failed' ? 'The document needs another attempt.' : 'This document has not been read yet.'}</strong><span>{selected.extraction_error || 'Ask Hesabu to read the uploaded page and prepare suggested entries.'}</span><button type="button" disabled={readingId === selected.id || demoMode} onClick={() => void readDocument(selected)}>{readingId === selected.id ? 'Reading…' : 'Read this document'}</button></div>}
+          </div>}
+      </section>
+    </div>
+    <p className="documents-footer-note"><ArrowUpRight size={14} /> AI extraction is an assistant, not an accountant. Hesabu will never post an extracted transaction automatically.</p>
+  </div>;
+}
