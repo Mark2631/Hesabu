@@ -120,3 +120,8 @@
   .app-shell .page-header h1 { font-size:25px; }
   .app-shell .data-table { font-size:12px; }
 }
+
+.documents-queue-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; padding:11px 13px; border:1px solid #e6dfc8; border-radius:10px; background:#fffaf0; color:#8b713c; }
+.documents-queue-banner > div { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.documents-queue-banner strong { color:#705a31; font-size:12px; }
+.documents-queue-banner span { color:#8b7955; font-size:11px; line-height:1.4; }
