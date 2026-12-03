@@ -101,6 +101,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
   const [queued, setQueued] = useState<QueuedUpload[]>([]);
   const [onlineEpoch, setOnlineEpoch] = useState(0);
   const syncing = useRef(false);
+  const retryBlocked = useRef(false);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [readingId, setReadingId] = useState('');
@@ -134,23 +135,24 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
   }, [businessId, demoMode]);
 
   useEffect(() => {
-    const handleOnline = () => setOnlineEpoch(value => value + 1);
+    const handleOnline = () => { retryBlocked.current = false; setOnlineEpoch(value => value + 1); };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
   }, []);
 
   useEffect(() => {
-    if (demoMode || !businessId || !queued.length || !navigator.onLine || syncing.current) return;
+    if (demoMode || !businessId || !queued.length || !navigator.onLine || syncing.current || retryBlocked.current) return;
     let active = true;
     const syncQueued = async () => {
       syncing.current = true;
       setUploading(true);
-      for (const item of queued) {
+      const remaining: QueuedUpload[] = [];
+      for (let index = 0; index < queued.length; index += 1) {
+        const item = queued[index];
         if (!active) break;
         try {
           const saved = await uploadBusinessDocument(item.businessId, item.file, item.documentType, item.note);
           await removeQueuedUpload(item.id);
-          setQueued(current => current.filter(row => row.id !== item.id));
           setDocuments(current => [saved, ...current.filter(row => row.id !== saved.id)]);
           setSelected(saved);
           try {
@@ -160,18 +162,22 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
             onNotify('Offline record uploaded', item.file.name + ' is safe in your inbox. AI reading can be retried when the service is available.');
           }
         } catch {
+          remaining.push(...queued.slice(index));
+          retryBlocked.current = true;
           setLocalError('Some offline files are still waiting. Hesabu will retry when the connection is stable.');
           break;
         }
       }
-      if (active) await refresh();
+      if (active) {
+        setQueued(remaining);
+        await refresh();
+      }
       syncing.current = false;
       if (active) setUploading(false);
     };
     void syncQueued();
     return () => { active = false; };
   }, [queued, businessId, demoMode, onlineEpoch]);
-
   const readDocument = async (document: BusinessDocumentRecord) => {
     if (demoMode || !businessId) {
       setSelected({ ...document, extracted_data: demoExtraction, extraction_status: 'ready' });
