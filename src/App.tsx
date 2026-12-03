@@ -1000,10 +1000,10 @@ function StockActionsDialog({ products, onClose, onAddProduct, onAddStock, onUpd
         <span><Plus size={18} /></span><div><strong>Add a product</strong><small>Create a new item in your inventory</small></div><ChevronRight size={16} />
       </button>
       <button type="button" className="stock-action-option" onClick={onAddStock} disabled={!products.length}>
-        <span><Package size={18} /></span><div><strong>Receive stock</strong><small>Record supplier goods and update inventory value</small></div><ChevronRight size={16} />
+        <span><Package size={18} /></span><div><strong>Record stock received</strong><small>Manually add units received. Use Purchasing for supplier orders and payables.</small></div><ChevronRight size={16} />
       </button>
       <button type="button" className="stock-action-option" onClick={onUpdateStock} disabled={!products.length}>
-        <span><Boxes size={18} /></span><div><strong>Count stock</strong><small>Set the quantity you physically have</small></div><ChevronRight size={16} />
+        <span><Boxes size={18} /></span><div><strong>Record a stock count</strong><small>Enter the physical quantity and see the difference</small></div><ChevronRight size={16} />
       </button>
       <button type="button" className="stock-action-option" onClick={onRemoveStock} disabled={!products.length}>
         <span><Minus size={18} /></span><div><strong>Remove stock</strong><small>Record damaged, expired, missing or used items</small></div><ChevronRight size={16} />
