@@ -24,6 +24,7 @@ The browser client in `src/lib/supabase.ts` currently wraps Supabase Auth and Po
 - A private business-record inbox for photos and PDFs of handwritten sales books, cashbooks, expense records, supplier invoices and stock notes.
 - Gemini-powered document extraction through a server-side Supabase Edge Function. Extracted transactions remain review-only suggestions; they are never posted automatically.
 - A public sample workspace that lets visitors explore the interface without signing up, including a simulated document-upload walkthrough.
+- An IndexedDB document outbox: signed-in users can capture a photo or select a PDF while offline; it is kept on the device and uploaded automatically when connectivity returns.
 
 A posted cloud sale is processed through database functions so the invoice, stock, payment and journal movements can be committed together. The public sample workspace is deliberately separate: it uses sanitized example data in browser memory and does not read or write any customer's cloud records.
 
@@ -39,6 +40,7 @@ The demo is not a free anonymous tenant and must never be connected to a real cu
 
 - **M-Pesa:** manual payment records are supported. Live Safaricom STK Push, callback verification and automatic reconciliation are not connected.
 - **WhatsApp:** Hesabu can prepare a click-to-chat summary for an operator to review and send. Automated Business Platform delivery is not connected.
+- **Offline operation:** the PWA caches its application shell and navigation, and document photos/PDFs can wait in a device-local IndexedDB outbox until connectivity returns. Sales, payments, expenses and stock-ledger writes are not yet fully offline-first or conflict-synchronised; do not promise that all business operations can be recorded offline.
 - **AI and voice:** the workspace assistant still uses deterministic answers from saved records. Gemini is connected only to the private document and payment-message extraction Edge Functions when the server-side `GOOGLE_GEMINI_API_KEY` secret is configured. Extracted information is a draft for human review; it is not automatically posted. Voice-to-ledger capture is not connected.
 - **Online checkout:** the channel interface is illustrative; a production checkout, signed webhook and merchant integration are not connected.
 - **KRA eTIMS:** Hesabu is not currently eTIMS-certified. Do not represent generated records as KRA-compliant tax invoices or claim automated iTax/VAT filing.
