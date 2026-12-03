@@ -13,6 +13,7 @@ import { allocateIncomingPayment, buildJournalPair, buildTrialBalance, calculate
 import { addBusinessDays, businessDate, formatBusinessDate, formatBusinessDateTime, formatBusinessDay } from './business-time';
 import { makePublicDemoData } from './demo-data';
 import { createXlsxWorkbook } from './xlsx';
+import DocumentInbox from './DocumentInbox';
 const EMPTY_WORKSPACE_DATA: AppData = {
   profile: {
     name: 'Your business', legalName: '', owner: '', email: '', phone: '',
@@ -29,7 +30,7 @@ import {
   listMyBusinesses, postCloudExpense, postCloudPayment, postCloudSaleWithType,
   postCloudSupplierPayment, postCloudUnmatchedReceipt, matchCloudUnmatchedReceipt, receiveCloudPurchaseOrder, restoreCloudSession,
   saveBusinessPreferences, saveCloudBusinessProfile, saveCloudWhatsAppDestination, updateCloudBusinessMember, revokeCloudBusinessInvitation,
-  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery,
+  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl,
   type SignUpInput, type SupabaseUser,
 } from './lib/supabase';
 import type {
@@ -71,6 +72,7 @@ const NAV_GROUPS: Array<{ title: string; items: Array<{ id: ModuleKey; label: st
 
 const moduleMeta: Record<ModuleKey, { title: string; description: string }> = {
   overview: { title: 'Business overview', description: 'A live view of the money, stock and obligations moving through your business.' },
+  records: { title: 'Book & receipt inbox', description: 'Turn photos of handwritten business records into reviewed entries.' },
   sales: { title: 'Sales & invoices', description: 'Every sale, invoice and outstanding customer balance in one register.' },
   payments: { title: 'Payments', description: 'See what customers have paid and what still needs attention.' },
   inventory: { title: 'Inventory', description: 'Know what is on hand, what is moving and what needs to be reordered.' },
@@ -84,11 +86,11 @@ const moduleMeta: Record<ModuleKey, { title: string; description: string }> = {
 };
 
 const roleAccess: Record<TeamRole, ModuleKey[]> = {
-  Owner: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more'],
-  Manager: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more'],
-  Sales: ['overview', 'sales', 'payments', 'reports', 'more'],
-  Inventory: ['overview', 'inventory', 'procurement', 'more'],
-  Finance: ['overview', 'sales', 'payments', 'accounts', 'reports', 'more'],
+  Owner: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more', 'records'],
+  Manager: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more', 'records'],
+  Sales: ['overview', 'sales', 'payments', 'reports', 'more', 'records'],
+  Inventory: ['overview', 'inventory', 'procurement', 'more', 'records'],
+  Finance: ['overview', 'sales', 'payments', 'accounts', 'reports', 'more', 'records'],
 };
 
 const money = (value: number) => new Intl.NumberFormat('en-KE', {
@@ -1247,7 +1249,9 @@ function AuthPage({
         setMessage('An account may already exist for this email address. Try signing in instead.');
       } else if (code === 'invalid_credentials' || status === 400) {
         setMessage('The email or password is incorrect. Check both details and try again.');
-      } else if (code === 'email_not_confirmed' || code === 'session_not_created' || code === 'account_setup_failed') {
+      } else if (code === 'email_confirmation_required' || code === 'email_not_confirmed') {
+        setMessage('Your account has been created. Check your inbox and confirm your email, then return here and sign in with the same email and password. Your business setup is saved on this device.');
+      } else if (code === 'session_not_created' || code === 'account_setup_failed') {
         setMessage('We could not complete account setup. Please try again. If the problem continues, contact Hesabu support.');
       } else if (status === 0) {
         setMessage('Connection problem. Check your internet connection and try again.');
@@ -2561,6 +2565,7 @@ function MorePage({ allowedModules, onNavigate }: {
   allowedModules: ModuleKey[]; onNavigate: (section: ModuleKey) => void;
 }) {
   const allDestinations: Array<{ id: ModuleKey; title: string; description: string; icon: LucideIcon }> = [
+    { id: 'records', title: 'Book & receipt inbox', description: 'Upload photos or PDFs of handwritten books and review extracted transactions.', icon: FileText },
     { id: 'reports', title: 'Reports & daily digest', description: 'Business numbers, Excel workbooks and PDF summaries.', icon: BarChart3 },
     { id: 'procurement', title: 'Supplier orders', description: 'Create orders, receive goods and follow supplier balances.', icon: ShoppingCart },
     { id: 'accounts', title: 'Financial records', description: 'Account balances, journals and trial balance.', icon: BookOpen },
@@ -2955,6 +2960,7 @@ function App() {
     const restore = async () => {
       const recovery = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery';
       if (recovery) { setAuthInitialMode('reset'); setShowAuthScreen(true); return; }
+      await restoreSessionFromUrl();
       const result = await restoreCloudSession();
       if (!active) return;
       const token = readPendingTeamInvitation();
@@ -3105,13 +3111,17 @@ function App() {
 
   const handleCloudSignUp = async (input: SignUpInput): Promise<void> => {
     const invitation = readPendingTeamInvitation();
+    // Preserve the business setup across email-confirmation redirects and sign-in.
+    savePendingOnboarding(input);
     const result = await signUpWithPassword(input);
     if (!result.user) throw new Error('Hesabu could not confirm that the account was created. Check your details and try again.');
     if (Array.isArray(result.user.identities) && result.user.identities.length === 0) {
       throw new Error('An account may already exist for this email address. Try signing in with your existing password.');
     }
     if (!result.session) {
-      throw new Error('Hesabu could not start your account session. Account setup is not ready on the server yet. Please try again shortly.');
+      const pendingError = new Error('Your account has been created. Check your email and confirm your address, then sign in with the same details. Your business setup has been saved on this device.') as Error & { code: string };
+      pendingError.code = 'email_confirmation_required';
+      throw pendingError;
     }
 
     if (invitation) {
@@ -4067,6 +4077,7 @@ function App() {
         {active === 'integrations' && <SalesChannelsPage data={data} onCreateDemoOrder={createWebsiteOrder} cloudMode={Boolean(cloudAccount)} onNavigate={navigate} />}
         {active === 'settings' && <SettingsPage profile={data.profile} teamMembers={data.teamMembers} teamInvitations={data.teamInvitations ?? []} onSave={saveProfile} onAddMember={addTeamMember} onUpdateMember={updateTeamMember} onRevokeInvitation={revokeTeamInvitation} onCopyInvitation={copyTeamInvitation} canManageTeam={activeMember?.role === 'Owner' || activeMember?.role === 'Manager'} canAssignManager={activeMember?.role === 'Owner'} onReset={resetDemo} theme={theme} onThemeChange={setTheme} onOpenReports={() => navigate('reports')} whatsappNumber={whatsappNumber} onWhatsAppNumberChange={setWhatsAppNumber} onSaveWhatsApp={saveWhatsAppDestination} cloudMode={Boolean(cloudAccount)} onSignOut={() => { void handleCloudSignOut(); }} demoMode={demoMode} />}
         {active === 'more' && <MorePage allowedModules={allowedModules} onNavigate={navigate} />}
+        {active === 'records' && <DocumentInbox businessId={cloudAccount?.business.id} demoMode={demoMode} onNotify={notify} />}
       </div>
       <footer className="app-footer"><span>Hesabu · Business in balance</span><span><i /> {demoMode ? 'Sample workspace · No live business records' : 'Secure cloud workspace · Synced with Hesabu'}</span></footer>
     </main>
