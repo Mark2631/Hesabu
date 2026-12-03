@@ -29,6 +29,9 @@ test('document inbox accepts private image and PDF uploads and uses the Gemini r
   assert.match(authClient, /storage\/v1\/object\/business-photos/);
   assert.match(authClient, /functions\/v1\/process-business-document/);
   assert.match(inbox, /Nothing is posted to your accounts without your review/);
+  assert.match(inbox, /indexedDB\.open/);
+  assert.match(inbox, /Saved on this device/);
+  assert.match(inbox, /addEventListener\('online'/);
   assert.doesNotMatch(inbox, /postCloudSale|postCloudExpense|postCloudPayment/);
 });
 
