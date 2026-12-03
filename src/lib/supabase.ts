@@ -180,6 +180,26 @@ async function validSession(): Promise<SupabaseSession | null> {
   }
 }
 
+export async function restoreSessionFromUrl(): Promise<void> {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  const type = params.get('type');
+  if (!accessToken || !refreshToken || type === 'recovery') return;
+  const expiresIn = Number(params.get('expires_in') || 3600);
+  const user = await request<SupabaseUser>('auth/v1/user', { accessToken });
+  const session = normaliseSession({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    token_type: params.get('token_type') || 'bearer',
+    expires_in: expiresIn,
+    expires_at: Number(params.get('expires_at') || Math.floor(Date.now() / 1000) + expiresIn),
+    user,
+  });
+  writeSession(session);
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+}
+
 export async function signInWithPassword(email: string, password: string): Promise<SupabaseSession> {
   const payload = await request<Partial<SupabaseSession>>('auth/v1/token?grant_type=password', {
     method: 'POST',
