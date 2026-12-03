@@ -11,6 +11,63 @@ type Props = {
   onNotify: (title: string, detail?: string) => void;
 };
 
+type QueuedUpload = {
+  id: string;
+  businessId: string;
+  file: File;
+  documentType: BusinessDocumentRecord['document_type'];
+  note: string;
+  queuedAt: string;
+};
+
+function openDocumentOutbox(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('hesabu-document-outbox', 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains('uploads')) {
+        request.result.createObjectStore('uploads', { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveQueuedUpload(item: QueuedUpload): Promise<void> {
+  const db = await openDocumentOutbox();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction('uploads', 'readwrite');
+    transaction.objectStore('uploads').put(item);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+  db.close();
+}
+
+async function listQueuedUploads(businessId: string): Promise<QueuedUpload[]> {
+  const db = await openDocumentOutbox();
+  const rows = await new Promise<QueuedUpload[]>((resolve, reject) => {
+    const request = db.transaction('uploads', 'readonly').objectStore('uploads').getAll();
+    request.onsuccess = () => resolve((request.result as QueuedUpload[]).filter(item => item.businessId === businessId));
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return rows.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
+}
+
+async function removeQueuedUpload(id: string): Promise<void> {
+  const db = await openDocumentOutbox();
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction('uploads', 'readwrite');
+    transaction.objectStore('uploads').delete(id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+  db.close();
+}
+
 const demoExtraction: BusinessDocumentExtraction = {
   documentType: 'sales_record',
   merchant: 'Sample neighbourhood shop',
@@ -41,6 +98,9 @@ function statusLabel(status: BusinessDocumentRecord['extraction_status']) {
 export default function DocumentInbox({ businessId, demoMode, onNotify }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [documents, setDocuments] = useState<BusinessDocumentRecord[]>([]);
+  const [queued, setQueued] = useState<QueuedUpload[]>([]);
+  const [onlineEpoch, setOnlineEpoch] = useState(0);
+  const syncing = useRef(false);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [readingId, setReadingId] = useState('');
@@ -63,6 +123,54 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
   };
 
   useEffect(() => { void refresh(); }, [businessId, demoMode]);
+
+  useEffect(() => {
+    if (demoMode || !businessId) { setQueued([]); return; }
+    let active = true;
+    void listQueuedUploads(businessId).then(rows => { if (active) setQueued(rows); }).catch(() => {
+      if (active) setLocalError('Hesabu could not open the offline upload queue on this device.');
+    });
+    return () => { active = false; };
+  }, [businessId, demoMode]);
+
+  useEffect(() => {
+    const handleOnline = () => setOnlineEpoch(value => value + 1);
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
+
+  useEffect(() => {
+    if (demoMode || !businessId || !queued.length || !navigator.onLine || syncing.current) return;
+    let active = true;
+    const syncQueued = async () => {
+      syncing.current = true;
+      setUploading(true);
+      for (const item of queued) {
+        if (!active) break;
+        try {
+          const saved = await uploadBusinessDocument(item.businessId, item.file, item.documentType, item.note);
+          await removeQueuedUpload(item.id);
+          setQueued(current => current.filter(row => row.id !== item.id));
+          setDocuments(current => [saved, ...current.filter(row => row.id !== saved.id)]);
+          setSelected(saved);
+          try {
+            await processBusinessDocument(item.businessId, saved.id);
+            onNotify('Offline record synced', item.file.name + ' has been uploaded and read. Review the suggested entries before posting.');
+          } catch {
+            onNotify('Offline record uploaded', item.file.name + ' is safe in your inbox. AI reading can be retried when the service is available.');
+          }
+        } catch {
+          setLocalError('Some offline files are still waiting. Hesabu will retry when the connection is stable.');
+          break;
+        }
+      }
+      if (active) await refresh();
+      syncing.current = false;
+      if (active) setUploading(false);
+    };
+    void syncQueued();
+    return () => { active = false; };
+  }, [queued, businessId, demoMode, onlineEpoch]);
 
   const readDocument = async (document: BusinessDocumentRecord) => {
     if (demoMode || !businessId) {
@@ -117,7 +225,19 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
       return;
     }
     if (!navigator.onLine) {
-      setLocalError('You are offline. Reconnect to upload this file; your existing business records remain available.');
+      try {
+        const item: QueuedUpload = {
+          id: crypto.randomUUID(), businessId, file, documentType,
+          note: note.trim(), queuedAt: new Date().toISOString(),
+        };
+        await saveQueuedUpload(item);
+        setQueued(current => [...current, item]);
+        setNote('');
+        setLocalError('');
+        onNotify('Saved on this device', 'This file is queued privately and will upload automatically when the internet returns.');
+      } catch {
+        setLocalError('Hesabu could not save this file offline. Keep the original photo and try again when connected.');
+      }
       return;
     }
     setUploading(true);
@@ -152,7 +272,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
       <div className="documents-upload-copy">
         <h2>Upload a business record</h2>
         <p>Choose a clear photo or PDF of a handwritten book, receipt, supplier invoice or stock sheet.</p>
-        <div className="documents-file-rules"><span>JPG, PNG, WebP or PDF</span><span>Maximum 8 MB</span><span>Private to your business</span></div>
+        <div className="documents-file-rules"><span>JPG, PNG, WebP or PDF</span><span>Maximum 8 MB</span><span>Private to your business</span><span>Offline queue available</span></div>
       </div>
       <label className="documents-type-field">
         <span>Record type</span>
@@ -182,6 +302,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
           <div><h2>Recent uploads</h2><p>{demoMode ? 'Sample workspace · temporary files' : 'Private records belonging to this business'}</p></div>
           {!demoMode && <button type="button" className="documents-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15} /> Refresh</button>}
         </div>
+        {queued.length > 0 && <div className="documents-queue-banner"><div><strong>{queued.length} file{queued.length === 1 ? '' : 's'} waiting to sync</strong><span>{navigator.onLine ? 'Hesabu is uploading your saved offline records.' : 'Saved on this device. They will upload when you reconnect.'}</span></div><Clock3 size={17} /></div>}
         {loading ? <div className="documents-empty"><LoaderCircle className="documents-spin" size={22} /> Loading documents…</div>
           : documents.length === 0 ? <div className="documents-empty"><FileText size={24} /><strong>No records uploaded yet</strong><span>Your uploaded pages and receipts will appear here.</span></div>
           : <div className="documents-list">{documents.map(document => <button type="button" key={document.id} className={'documents-row ' + (selected?.id === document.id ? 'is-selected' : '')} onClick={() => setSelected(document)}>
