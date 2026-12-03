@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { AlertCircle, ArrowUpRight, CheckCircle2, Clock3, FileImage, FileText, LoaderCircle, RefreshCw, UploadCloud } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, Clock3, FileImage, FileText, LoaderCircle, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import {
-  listBusinessDocuments, processBusinessDocument, uploadBusinessDocument,
+  deleteBusinessDocument, listBusinessDocuments, processBusinessDocument, uploadBusinessDocument,
   type BusinessDocumentExtraction, type BusinessDocumentRecord,
 } from './lib/supabase';
 
@@ -178,6 +178,31 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
     void syncQueued();
     return () => { active = false; };
   }, [queued, businessId, demoMode, onlineEpoch]);
+  const cancelUpload = async (document?: BusinessDocumentRecord, queuedItem?: QueuedUpload) => {
+    if (queuedItem) {
+      if (uploading) return;
+      if (!window.confirm('Remove ' + queuedItem.file.name + ' from the offline upload queue?')) return;
+      try {
+        await removeQueuedUpload(queuedItem.id);
+        setQueued(current => current.filter(item => item.id !== queuedItem.id));
+        onNotify('Upload cancelled', queuedItem.file.name + ' was removed from this device.');
+      } catch {
+        setLocalError('Could not remove this file from the offline queue. Try again.');
+      }
+      return;
+    }
+    if (!document) return;
+    if (!window.confirm('Delete ' + document.file_name + '? This removes the uploaded file and its extracted draft from Hesabu.')) return;
+    try {
+      if (!demoMode) await deleteBusinessDocument(document);
+      setDocuments(current => current.filter(item => item.id !== document.id));
+      if (selected?.id === document.id) setSelected(null);
+      onNotify('Upload cancelled', document.file_name + ' was removed from the document inbox.');
+    } catch {
+      setLocalError('The uploaded file could not be deleted. Refresh the inbox and try again.');
+    }
+  };
+
   const readDocument = async (document: BusinessDocumentRecord) => {
     if (demoMode || !businessId) {
       setSelected({ ...document, extracted_data: demoExtraction, extraction_status: 'ready' });
@@ -309,6 +334,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
           {!demoMode && <button type="button" className="documents-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15} /> Refresh</button>}
         </div>
         {queued.length > 0 && <div className="documents-queue-banner"><div><strong>{queued.length} file{queued.length === 1 ? '' : 's'} waiting to sync</strong><span>{navigator.onLine ? 'Saved on this device. Hesabu will upload them when the connection is stable.' : 'Saved on this device. They will upload when you reconnect.'}</span></div><button type="button" disabled={!navigator.onLine || uploading} onClick={() => { retryBlocked.current = false; setOnlineEpoch(value => value + 1); }}>Retry sync</button></div>}
+        {queued.length > 0 && <div className="documents-queued-list">{queued.map(item => <div className="documents-queued-item" key={item.id}><span>{item.file.name}</span><button type="button" disabled={uploading} onClick={() => void cancelUpload(undefined, item)}><Trash2 size={14} /> Cancel</button></div>)}</div>}
         {loading ? <div className="documents-empty"><LoaderCircle className="documents-spin" size={22} /> Loading documents…</div>
           : documents.length === 0 ? <div className="documents-empty"><FileText size={24} /><strong>No records uploaded yet</strong><span>Your uploaded pages and receipts will appear here.</span></div>
           : <div className="documents-list">{documents.map(document => <button type="button" key={document.id} className={'documents-row ' + (selected?.id === document.id ? 'is-selected' : '')} onClick={() => setSelected(document)}>
@@ -322,7 +348,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
         <div className="documents-panel-heading"><div><h2>Extraction review</h2><p>Check the information before it enters your books.</p></div></div>
         {!selected ? <div className="documents-empty"><FileText size={24} /><strong>Select an uploaded record</strong><span>Extracted transactions and uncertain handwriting will appear here.</span></div>
           : <div className="documents-review">
-            <div className="documents-review-file"><span>{selected.content_type === 'application/pdf' ? <FileText size={19} /> : <FileImage size={19} />}</span><div><strong>{selected.file_name}</strong><small>{new Date(selected.created_at).toLocaleString('en-KE')}</small></div></div>
+            <div className="documents-review-file"><span>{selected.content_type === 'application/pdf' ? <FileText size={19} /> : <FileImage size={19} />}</span><div><strong>{selected.file_name}</strong><small>{new Date(selected.created_at).toLocaleString('en-KE')}</small></div><button type="button" className="documents-cancel-upload" disabled={uploading || readingId === selected.id} onClick={() => void cancelUpload(selected)}><Trash2 size={14} /> Cancel upload</button></div>
             {extraction ? <>
               <div className="documents-review-summary"><span><small>Document confidence</small><strong>{extraction.confidence}</strong></span><span><small>Transactions found</small><strong>{extraction.transactions.length}</strong></span><span><small>Document total</small><strong>{extraction.currency || 'KSh'} {extraction.total || 'Not stated'}</strong></span></div>
               <div className="documents-transactions">
