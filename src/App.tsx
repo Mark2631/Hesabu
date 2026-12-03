@@ -1814,9 +1814,9 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onRes
   </div>;
 }
 
-function InventoryPage({ data, search, onSearch, onAddProduct, onAdjust, onOrder }: {
+function InventoryPage({ data, search, onSearch, onAddProduct, onAdjust, onOrder, onQuickStock }: {
   data: AppData; search: string; onSearch: (value: string) => void;
-  onAddProduct: () => void; onAdjust: (id: string) => void; onOrder: (id: string, quantity: number) => void;
+  onAddProduct: () => void; onAdjust: (id: string) => void; onOrder: (id: string, quantity: number) => void; onQuickStock: () => void;
 }) {
   const [view, setView] = useState<'all' | 'attention' | 'slow'>('all');
   const since = addDays(today(), -30);
@@ -1860,7 +1860,7 @@ function InventoryPage({ data, search, onSearch, onAddProduct, onAdjust, onOrder
   const riskItems = [...low].sort((a, b) => (a.daysCover ?? 0) - (b.daysCover ?? 0)).slice(0, 5);
   const slowItems = [...slow].sort((a, b) => productValue(b.product) - productValue(a.product)).slice(0, 4);
   return <div className="page-stack">
-    <PageHeader title="Stock" description="See what is on hand, what is moving and what needs reordering." actions={<Button onClick={onAddProduct}><Plus size={15} /> Add product</Button>} />
+    <PageHeader title="Stock" description="See what is on hand, what is moving and what needs reordering." actions={<div className="page-actions"><Button variant="outline" onClick={onQuickStock}><Package size={15} /> Record stock movement</Button><Button onClick={onAddProduct}><Plus size={15} /> Add product</Button></div>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Stock at cost" value={money(stockValue)} note="Current stock value" icon={Boxes} tone="slate" />
       <MetricCard label="Units sold · 30 days" value={numberText(unitsSold30)} note="Recorded product movement" icon={TrendingUp} tone="blue" />
@@ -4070,7 +4070,7 @@ function App() {
         {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
         {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onResolvePayment={resolvePayment} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
-        {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
+        {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
         {active === 'accounts' && <AccountsPage data={data} metrics={metrics} />}
         {active === 'reports' && <ReportsPage data={data} metrics={metrics} whatsappNumber={whatsappNumber} onWhatsAppUnavailable={requestWhatsAppDestination} role={activeMember?.role ?? 'Owner'} demoMode={demoMode} />}
@@ -4127,9 +4127,11 @@ function App() {
     {dialog?.kind === 'stock-picker' && <StockPickerDialog products={data.products} onClose={() => setDialog(null)} onAdjust={adjustStock} />}
     {dialog?.kind === 'stock-actions' && <StockActionsDialog products={data.products} onClose={() => setDialog(null)}
       onAddProduct={() => setDialog({ kind: 'product' })}
-      onAddStock={() => setDialog({ kind: 'purchase' })}
+      onAddStock={() => setDialog({ kind: 'stock-add' })}
       onUpdateStock={() => setDialog({ kind: 'stock-picker' })}
       onRemoveStock={() => setDialog({ kind: 'stock-remove' })} />}
+    {dialog?.kind === 'stock-add' && <StockMovementDialog products={data.products} mode="add" onClose={() => setDialog(null)}
+      onSave={(productId, nextQuantity, reason) => adjustStock(productId, nextQuantity, reason)} />}
     {dialog?.kind === 'stock-remove' && <StockMovementDialog products={data.products} mode="remove" onClose={() => setDialog(null)}
       onSave={(productId, nextQuantity, reason) => adjustStock(productId, nextQuantity, reason)} />}
     {dialog?.kind === 'adjust' && selectedProduct && <AdjustStockDialog product={selectedProduct} onClose={() => setDialog(null)} onAdjust={(quantity, reason) => adjustStock(selectedProduct.id, quantity, reason)} />}
