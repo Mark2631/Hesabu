@@ -1250,7 +1250,9 @@ function AuthPage({
       } else if (code === 'invalid_credentials' || status === 400) {
         setMessage('The email or password is incorrect. Check both details and try again.');
       } else if (code === 'email_confirmation_required' || code === 'email_not_confirmed') {
-        setMessage('Your account has been created. Check your inbox and confirm your email, then return here and sign in with the same email and password. Your business setup is saved on this device.');
+        setMode('signin');
+        setSignupStep(1);
+        setMessage('Your account has been created, but email confirmation is still required. Open the confirmation email, then sign in here with the same email and password. Your business setup is saved on this device.');
       } else if (code === 'session_not_created' || code === 'account_setup_failed') {
         setMessage('We could not complete account setup. Please try again. If the problem continues, contact Hesabu support.');
       } else if (status === 0) {
