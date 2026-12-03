@@ -17,7 +17,9 @@ test('product copy uses consistent, owner-friendly navigation terms', () => {
 });
 
 test('public product copy is concise and accurately describes the demo', () => {
-  assert.match(app, /Record sales, payments, stock and expenses in one place./);
+  assert.match(app, /Keep writing in your sales book, expense notebook or stock register/);
+  assert.match(app, /Hesabu can save it offline and upload it when you reconnect/);
+  assert.match(app, /AI extraction is a draft for review, not an automatic posting/);
   assert.doesNotMatch(app, /Explore a sample Kenyan shop|No account needed|Changes reset when you leave/);
   assert.match(app, /Changes are temporary and reset when you exit./);
   assert.match(app, /M-Pesa entries are recorded manually/);
