@@ -173,7 +173,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
         await refresh();
       }
       syncing.current = false;
-      if (active) setUploading(false);
+      setUploading(false);
     };
     void syncQueued();
     return () => { active = false; };
