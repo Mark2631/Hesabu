@@ -1100,8 +1100,8 @@ function PublicLandingPage({
       <section className="public-hero">
         <div className="public-hero-copy">
           <span className="public-eyebrow">BUSINESS RECORDS, BROUGHT TOGETHER</span>
-          <h1>Know what is happening in your business.</h1>
-          <p>Record sales, payments, stock and expenses in one place. See what came in, what went out and what needs attention.</p>
+          <h1>Keep your books. Get a clearer business.</h1>
+          <p>Keep writing in your sales book, expense notebook or stock register. Capture a page when you are ready; Hesabu helps turn it into organised business records you can review.</p>
           <div className="public-hero-actions">
             <button type="button" className="public-primary-action" onClick={onTryDemo}>Try the interactive demo <ArrowRight size={16} /></button>
             <button type="button" className="public-explore-action" onClick={onCreateAccount}>Start with your business</button>
@@ -1121,33 +1121,33 @@ function PublicLandingPage({
       <section className="public-value-section" id="product">
         <div className="public-section-intro">
           <span className="public-eyebrow">WHAT HESABU DOES</span>
-          <h2>The important parts of the business, in one place.</h2>
-          <p>See sales, collections, spending and follow-ups together.</p>
+          <h2>Start with the records you already keep.</h2>
+          <p>Hesabu connects everyday entries to the stock, cash and customer balances behind your business.</p>
         </div>
         <div className="public-value-grid">
-          <article><span className="public-value-number">01</span><h3>Sales and payments</h3><p>Record what was sold, how the customer paid and what remains outstanding.</p></article>
-          <article><span className="public-value-number">02</span><h3>Stock and suppliers</h3><p>Track quantities, purchase orders, goods received and the cost of stock.</p></article>
-          <article><span className="public-value-number">03</span><h3>Expenses and performance</h3><p>Understand daily costs, margins, cash movement and business activity.</p></article>
+          <article><span className="public-value-number">01</span><h3>Paper books, captured</h3><p>Upload a photo or PDF of a handwritten sales book, cashbook, receipt or stock note. Review the extracted entries before they are recorded.</p></article>
+          <article><span className="public-value-number">02</span><h3>Sales, payments and debts</h3><p>Keep track of what was sold, what customers paid, what remains due and what suppliers are owed.</p></article>
+          <article><span className="public-value-number">03</span><h3>Stock, expenses and performance</h3><p>Connect stock movements and daily spending to clearer margins, cash movement and business reports.</p></article>
         </div>
       </section>
 
       <section className="public-workflow-section" id="how-it-works">
         <div className="public-section-intro">
           <span className="public-eyebrow">HOW IT FITS YOUR DAY</span>
-          <h2>Record the work. Understand the result.</h2>
+          <h2>Keep your routine. Let Hesabu organise the record.</h2>
         </div>
         <div className="public-workflow">
-          <div><span>1</span><strong>Capture daily activity</strong><p>Record a sale, receipt, expense or stock change.</p></div>
-          <div><span>2</span><strong>Keep records connected</strong><p>Keep each entry connected to its products, customers and suppliers.</p></div>
-          <div><span>3</span><strong>Review your business</strong><p>Review daily figures and prepare a summary for your team.</p></div>
+          <div><span>1</span><strong>Keep writing as usual</strong><p>Continue using your sales book, expense notebook, credit ledger or stock register.</p></div>
+          <div><span>2</span><strong>Capture a page</strong><p>Take a photo or upload a PDF. Hesabu can save it offline and upload it when you reconnect.</p></div>
+          <div><span>3</span><strong>Review before recording</strong><p>Check the suggested transactions, correct unclear details and then add approved entries to your books.</p></div>
         </div>
       </section>
 
       <section className="public-business-section" id="businesses">
         <div>
           <span className="public-eyebrow">BUILT FOR EVERYDAY OPERATIONS</span>
-          <h2>Useful from the counter to the back office.</h2>
-          <p>Hesabu is designed for shops, food businesses, wholesalers, distributors and service businesses that need clear daily records.</p>
+          <h2>A workspace that starts with the way your business trades.</h2>
+          <p>Choose your business type and keep the records that matter most in view, from counter sales and customer credit to stock, supplier bills and service expenses.</p>
         </div>
         <div className="public-business-list">
           <span>Retail and convenience shops</span>
@@ -1159,7 +1159,7 @@ function PublicLandingPage({
 
       <section className="public-trust-section" id="trust">
         <div className="public-trust-mark"><ShieldCheck size={21} /></div>
-        <div><span className="public-eyebrow">YOUR BUSINESS, YOUR RECORDS</span><h2>Clear access. Clear records. Clear decisions.</h2><p>Your workspace is private to your business. M-Pesa entries are recorded manually; live STK Push and automatic reconciliation are not yet available. Hesabu is not eTIMS-certified.</p></div>
+        <div><span className="public-eyebrow">YOUR BUSINESS, YOUR RECORDS</span><h2>Clear access. Clear records. Clear decisions.</h2><p>Your workspace is private to your business. AI extraction is a draft for review, not an automatic posting. M-Pesa entries are recorded manually; live STK Push and automatic reconciliation are not yet available. Hesabu is not eTIMS-certified.</p></div>
         <button type="button" className="public-secondary-action" onClick={onCreateAccount}>Set up your workspace <ArrowRight size={15} /></button>
       </section>
     </main>
