@@ -278,7 +278,7 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
       <div className="documents-upload-copy">
         <h2>Upload a business record</h2>
         <p>Choose a clear photo or PDF of a handwritten book, receipt, supplier invoice or stock sheet.</p>
-        <div className="documents-file-rules"><span>JPG, PNG, WebP or PDF</span><span>Maximum 8 MB</span><span>Private to your business</span><span>Offline queue available</span></div>
+        <div className="documents-file-rules"><span>JPG, PNG, WebP or PDF</span><span>Maximum 8 MB</span><span>{demoMode ? 'Local demo only' : 'Private to your business'}</span>{!demoMode && <span>Offline queue available</span>}</div>
       </div>
       <label className="documents-type-field">
         <span>Record type</span>
