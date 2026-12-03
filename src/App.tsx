@@ -6,7 +6,7 @@ import {
   FileCheck2, FileSpreadsheet, FileText, Filter, LayoutDashboard, Link2, MessageCircle, Moon, Sun,
   Menu, MoreHorizontal, Mic, Minus, Package, PanelLeftClose, Plus, Receipt,
   Search, Send, Settings, ShieldCheck, ShoppingCart, Smartphone,
-  Store, TrendingDown, TrendingUp, Truck, Wallet, X, LogOut,
+  Store, TrendingDown, TrendingUp, Truck, UploadCloud, Wallet, X, LogOut,
   type LucideIcon,
 } from 'lucide-react';
 import { allocateIncomingPayment, buildJournalPair, buildTrialBalance, calculateGrossProfit, isJournalBalanced, isTrialBalanceBalanced, outstandingBalance, planPurchaseReceipt, weightedAverageUnitCost } from './finance';
@@ -1709,8 +1709,8 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
     
   </div>;
 }
-function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
-  data: AppData; search: string; onSearch: (value: string) => void; onCreateSale: () => void; onSelectInvoice: (id: string) => void;
+function SalesPage({ data, search, onSearch, onCreateSale, onOpenRecords, onSelectInvoice }: {
+  data: AppData; search: string; onSearch: (value: string) => void; onCreateSale: () => void; onOpenRecords: () => void; onSelectInvoice: (id: string) => void;
 }) {
   const [filter, setFilter] = useState('all');
   const list = data.invoices.filter(invoice => {
@@ -1723,7 +1723,7 @@ function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
   const totalInvoiced = sum(postedInvoices.map(invoice => invoice.total));
   const totalCollected = sum(data.invoices.map(invoice => invoice.paid));
   return <div className="page-stack">
-    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter, on your website or in Hesabu." actions={<Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button>} />
+    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter, on your website or in Hesabu." actions={<><Button variant="secondary" onClick={onOpenRecords}><UploadCloud size={16} /> Upload book / receipt</Button><Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button></>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Invoiced" value={money(totalInvoiced)} note="All recorded invoices" icon={Receipt} tone="blue" />
       <MetricCard label="Collected" value={money(totalCollected)} note="Payments confirmed" icon={CheckCircle2} tone="green" />
@@ -4068,7 +4068,7 @@ function App() {
         </div>}
         {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re offline.</strong> You can still view your saved records. Connect to the internet to record new sales, payments or stock changes.</span></div>}
         {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
-        {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
+        {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onOpenRecords={() => navigate('records')} onSelectInvoice={setSelectedInvoiceId} />}
         {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onResolvePayment={resolvePayment} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
         {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
