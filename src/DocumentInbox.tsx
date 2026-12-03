@@ -169,11 +169,11 @@ export default function DocumentInbox({ businessId, demoMode, onNotify }: Props)
         }
       }
       if (active) {
-        setQueued(remaining);
         await refresh();
+        setQueued(remaining);
+        setUploading(false);
       }
       syncing.current = false;
-      setUploading(false);
     };
     void syncQueued();
     return () => { active = false; };
