@@ -254,24 +254,16 @@ export async function signUpWithPassword(input: SignUpInput): Promise<{ session:
     try {
       session = await signInWithPassword(input.email, input.password);
     } catch (error) {
-      if (error instanceof SupabaseRequestError && /email not confirmed|email_not_confirmed/i.test(error.message + ' ' + (error.code ?? ''))) {
-        throw new SupabaseRequestError(
-          'Account setup could not be completed.',
-          403,
-          'email_not_confirmed',
-        );
+      if (error instanceof SupabaseRequestError && (error.code === 'email_not_confirmed' || /email not confirmed|email_not_confirmed/i.test(error.message))) {
+        // Supabase has created the user but withholds a session until email
+        // confirmation. Let the UI preserve onboarding and explain the next step.
+        return { session: null, user };
       }
       throw error;
     }
   }
 
-  if (!session) {
-    throw new SupabaseRequestError(
-      'Account setup could not be completed.',
-      409,
-      'session_not_created',
-    );
-  }
+  if (!session) return { session: null, user };
 
   writeSession(session);
   return { session, user: user ?? session.user };
