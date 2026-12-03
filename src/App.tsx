@@ -6,13 +6,14 @@ import {
   FileCheck2, FileSpreadsheet, FileText, Filter, LayoutDashboard, Link2, MessageCircle, Moon, Sun,
   Menu, MoreHorizontal, Mic, Minus, Package, PanelLeftClose, Plus, Receipt,
   Search, Send, Settings, ShieldCheck, ShoppingCart, Smartphone,
-  Store, TrendingDown, TrendingUp, Truck, Wallet, X, LogOut,
+  Store, TrendingDown, TrendingUp, Truck, UploadCloud, Wallet, X, LogOut,
   type LucideIcon,
 } from 'lucide-react';
 import { allocateIncomingPayment, buildJournalPair, buildTrialBalance, calculateGrossProfit, isJournalBalanced, isTrialBalanceBalanced, outstandingBalance, planPurchaseReceipt, weightedAverageUnitCost } from './finance';
 import { addBusinessDays, businessDate, formatBusinessDate, formatBusinessDateTime, formatBusinessDay } from './business-time';
 import { makePublicDemoData } from './demo-data';
 import { createXlsxWorkbook } from './xlsx';
+import DocumentInbox from './DocumentInbox';
 const EMPTY_WORKSPACE_DATA: AppData = {
   profile: {
     name: 'Your business', legalName: '', owner: '', email: '', phone: '',
@@ -29,7 +30,7 @@ import {
   listMyBusinesses, postCloudExpense, postCloudPayment, postCloudSaleWithType,
   postCloudSupplierPayment, postCloudUnmatchedReceipt, matchCloudUnmatchedReceipt, receiveCloudPurchaseOrder, restoreCloudSession,
   saveBusinessPreferences, saveCloudBusinessProfile, saveCloudWhatsAppDestination, updateCloudBusinessMember, revokeCloudBusinessInvitation,
-  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery,
+  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl,
   type SignUpInput, type SupabaseUser,
 } from './lib/supabase';
 import type {
@@ -71,6 +72,7 @@ const NAV_GROUPS: Array<{ title: string; items: Array<{ id: ModuleKey; label: st
 
 const moduleMeta: Record<ModuleKey, { title: string; description: string }> = {
   overview: { title: 'Business overview', description: 'A live view of the money, stock and obligations moving through your business.' },
+  records: { title: 'Book & receipt inbox', description: 'Turn photos of handwritten business records into reviewed entries.' },
   sales: { title: 'Sales & invoices', description: 'Every sale, invoice and outstanding customer balance in one register.' },
   payments: { title: 'Payments', description: 'See what customers have paid and what still needs attention.' },
   inventory: { title: 'Inventory', description: 'Know what is on hand, what is moving and what needs to be reordered.' },
@@ -84,11 +86,11 @@ const moduleMeta: Record<ModuleKey, { title: string; description: string }> = {
 };
 
 const roleAccess: Record<TeamRole, ModuleKey[]> = {
-  Owner: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more'],
-  Manager: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more'],
-  Sales: ['overview', 'sales', 'payments', 'reports', 'more'],
-  Inventory: ['overview', 'inventory', 'procurement', 'more'],
-  Finance: ['overview', 'sales', 'payments', 'accounts', 'reports', 'more'],
+  Owner: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more', 'records'],
+  Manager: ['overview', 'sales', 'payments', 'inventory', 'procurement', 'accounts', 'reports', 'integrations', 'settings', 'more', 'records'],
+  Sales: ['overview', 'sales', 'payments', 'reports', 'more', 'records'],
+  Inventory: ['overview', 'inventory', 'procurement', 'more', 'records'],
+  Finance: ['overview', 'sales', 'payments', 'accounts', 'reports', 'more', 'records'],
 };
 
 const money = (value: number) => new Intl.NumberFormat('en-KE', {
@@ -998,10 +1000,10 @@ function StockActionsDialog({ products, onClose, onAddProduct, onAddStock, onUpd
         <span><Plus size={18} /></span><div><strong>Add a product</strong><small>Create a new item in your inventory</small></div><ChevronRight size={16} />
       </button>
       <button type="button" className="stock-action-option" onClick={onAddStock} disabled={!products.length}>
-        <span><Package size={18} /></span><div><strong>Receive stock</strong><small>Record supplier goods and update inventory value</small></div><ChevronRight size={16} />
+        <span><Package size={18} /></span><div><strong>Record stock received</strong><small>Manually add units received. Use Purchasing for supplier orders and payables.</small></div><ChevronRight size={16} />
       </button>
       <button type="button" className="stock-action-option" onClick={onUpdateStock} disabled={!products.length}>
-        <span><Boxes size={18} /></span><div><strong>Count stock</strong><small>Set the quantity you physically have</small></div><ChevronRight size={16} />
+        <span><Boxes size={18} /></span><div><strong>Record a stock count</strong><small>Enter the physical quantity and see the difference</small></div><ChevronRight size={16} />
       </button>
       <button type="button" className="stock-action-option" onClick={onRemoveStock} disabled={!products.length}>
         <span><Minus size={18} /></span><div><strong>Remove stock</strong><small>Record damaged, expired, missing or used items</small></div><ChevronRight size={16} />
@@ -1098,8 +1100,8 @@ function PublicLandingPage({
       <section className="public-hero">
         <div className="public-hero-copy">
           <span className="public-eyebrow">BUSINESS RECORDS, BROUGHT TOGETHER</span>
-          <h1>Know what is happening in your business.</h1>
-          <p>Record sales, payments, stock and expenses in one place. See what came in, what went out and what needs attention.</p>
+          <h1>Keep your books. Get a clearer business.</h1>
+          <p>Keep writing in your sales book, expense notebook or stock register. Capture a page when you are ready; Hesabu helps turn it into organised business records you can review.</p>
           <div className="public-hero-actions">
             <button type="button" className="public-primary-action" onClick={onTryDemo}>Try the interactive demo <ArrowRight size={16} /></button>
             <button type="button" className="public-explore-action" onClick={onCreateAccount}>Start with your business</button>
@@ -1119,33 +1121,33 @@ function PublicLandingPage({
       <section className="public-value-section" id="product">
         <div className="public-section-intro">
           <span className="public-eyebrow">WHAT HESABU DOES</span>
-          <h2>The important parts of the business, in one place.</h2>
-          <p>See sales, collections, spending and follow-ups together.</p>
+          <h2>Start with the records you already keep.</h2>
+          <p>Hesabu connects everyday entries to the stock, cash and customer balances behind your business.</p>
         </div>
         <div className="public-value-grid">
-          <article><span className="public-value-number">01</span><h3>Sales and payments</h3><p>Record what was sold, how the customer paid and what remains outstanding.</p></article>
-          <article><span className="public-value-number">02</span><h3>Stock and suppliers</h3><p>Track quantities, purchase orders, goods received and the cost of stock.</p></article>
-          <article><span className="public-value-number">03</span><h3>Expenses and performance</h3><p>Understand daily costs, margins, cash movement and business activity.</p></article>
+          <article><span className="public-value-number">01</span><h3>Paper books, captured</h3><p>Upload a photo or PDF of a handwritten sales book, cashbook, receipt or stock note. Review the extracted entries before they are recorded.</p></article>
+          <article><span className="public-value-number">02</span><h3>Sales, payments and debts</h3><p>Keep track of what was sold, what customers paid, what remains due and what suppliers are owed.</p></article>
+          <article><span className="public-value-number">03</span><h3>Stock, expenses and performance</h3><p>Connect stock movements and daily spending to clearer margins, cash movement and business reports.</p></article>
         </div>
       </section>
 
       <section className="public-workflow-section" id="how-it-works">
         <div className="public-section-intro">
           <span className="public-eyebrow">HOW IT FITS YOUR DAY</span>
-          <h2>Record the work. Understand the result.</h2>
+          <h2>Keep your routine. Let Hesabu organise the record.</h2>
         </div>
         <div className="public-workflow">
-          <div><span>1</span><strong>Capture daily activity</strong><p>Record a sale, receipt, expense or stock change.</p></div>
-          <div><span>2</span><strong>Keep records connected</strong><p>Keep each entry connected to its products, customers and suppliers.</p></div>
-          <div><span>3</span><strong>Review your business</strong><p>Review daily figures and prepare a summary for your team.</p></div>
+          <div><span>1</span><strong>Keep writing as usual</strong><p>Continue using your sales book, expense notebook, credit ledger or stock register.</p></div>
+          <div><span>2</span><strong>Capture a page</strong><p>Take a photo or upload a PDF. Hesabu can save it offline and upload it when you reconnect.</p></div>
+          <div><span>3</span><strong>Review before recording</strong><p>Check the suggested transactions, correct unclear details and then add approved entries to your books.</p></div>
         </div>
       </section>
 
       <section className="public-business-section" id="businesses">
         <div>
           <span className="public-eyebrow">BUILT FOR EVERYDAY OPERATIONS</span>
-          <h2>Useful from the counter to the back office.</h2>
-          <p>Hesabu is designed for shops, food businesses, wholesalers, distributors and service businesses that need clear daily records.</p>
+          <h2>A workspace that starts with the way your business trades.</h2>
+          <p>Choose your business type and keep the records that matter most in view, from counter sales and customer credit to stock, supplier bills and service expenses.</p>
         </div>
         <div className="public-business-list">
           <span>Retail and convenience shops</span>
@@ -1157,7 +1159,7 @@ function PublicLandingPage({
 
       <section className="public-trust-section" id="trust">
         <div className="public-trust-mark"><ShieldCheck size={21} /></div>
-        <div><span className="public-eyebrow">YOUR BUSINESS, YOUR RECORDS</span><h2>Clear access. Clear records. Clear decisions.</h2><p>Your workspace is private to your business. M-Pesa entries are recorded manually; live STK Push and automatic reconciliation are not yet available. Hesabu is not eTIMS-certified.</p></div>
+        <div><span className="public-eyebrow">YOUR BUSINESS, YOUR RECORDS</span><h2>Clear access. Clear records. Clear decisions.</h2><p>Your workspace is private to your business. AI extraction is a draft for review, not an automatic posting. M-Pesa entries are recorded manually; live STK Push and automatic reconciliation are not yet available. Hesabu is not eTIMS-certified.</p></div>
         <button type="button" className="public-secondary-action" onClick={onCreateAccount}>Set up your workspace <ArrowRight size={15} /></button>
       </section>
     </main>
@@ -1247,7 +1249,11 @@ function AuthPage({
         setMessage('An account may already exist for this email address. Try signing in instead.');
       } else if (code === 'invalid_credentials' || status === 400) {
         setMessage('The email or password is incorrect. Check both details and try again.');
-      } else if (code === 'email_not_confirmed' || code === 'session_not_created' || code === 'account_setup_failed') {
+      } else if (code === 'email_confirmation_required' || code === 'email_not_confirmed') {
+        setMode('signin');
+        setSignupStep(1);
+        setMessage('Your account has been created. Check your inbox and confirm your email, then sign in here with the same email and password. Your business setup is saved on this device.');
+      } else if (code === 'session_not_created' || code === 'account_setup_failed') {
         setMessage('We could not complete account setup. Please try again. If the problem continues, contact Hesabu support.');
       } else if (status === 0) {
         setMessage('Connection problem. Check your internet connection and try again.');
@@ -1705,8 +1711,8 @@ function OverviewPage({ data, metrics, role, onCreateSale, onCreateProduct, onNa
     
   </div>;
 }
-function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
-  data: AppData; search: string; onSearch: (value: string) => void; onCreateSale: () => void; onSelectInvoice: (id: string) => void;
+function SalesPage({ data, search, onSearch, onCreateSale, onOpenRecords, onSelectInvoice }: {
+  data: AppData; search: string; onSearch: (value: string) => void; onCreateSale: () => void; onOpenRecords: () => void; onSelectInvoice: (id: string) => void;
 }) {
   const [filter, setFilter] = useState('all');
   const list = data.invoices.filter(invoice => {
@@ -1719,7 +1725,7 @@ function SalesPage({ data, search, onSearch, onCreateSale, onSelectInvoice }: {
   const totalInvoiced = sum(postedInvoices.map(invoice => invoice.total));
   const totalCollected = sum(data.invoices.map(invoice => invoice.paid));
   return <div className="page-stack">
-    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter, on your website or in Hesabu." actions={<Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button>} />
+    <PageHeader title="Sales & invoices" description="Keep every sale traceable, whether it starts at the counter, on your website or in Hesabu." actions={<><Button variant="secondary" onClick={onOpenRecords}><UploadCloud size={16} /> Upload book / receipt</Button><Button onClick={onCreateSale}><Plus size={16} /> Record sale</Button></>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Invoiced" value={money(totalInvoiced)} note="All recorded invoices" icon={Receipt} tone="blue" />
       <MetricCard label="Collected" value={money(totalCollected)} note="Payments confirmed" icon={CheckCircle2} tone="green" />
@@ -1810,9 +1816,9 @@ function PaymentsPage({ data, metrics, search, onSearch, onRequestPayment, onRes
   </div>;
 }
 
-function InventoryPage({ data, search, onSearch, onAddProduct, onAdjust, onOrder }: {
+function InventoryPage({ data, search, onSearch, onAddProduct, onAdjust, onOrder, onQuickStock }: {
   data: AppData; search: string; onSearch: (value: string) => void;
-  onAddProduct: () => void; onAdjust: (id: string) => void; onOrder: (id: string, quantity: number) => void;
+  onAddProduct: () => void; onAdjust: (id: string) => void; onOrder: (id: string, quantity: number) => void; onQuickStock: () => void;
 }) {
   const [view, setView] = useState<'all' | 'attention' | 'slow'>('all');
   const since = addDays(today(), -30);
@@ -1856,7 +1862,7 @@ function InventoryPage({ data, search, onSearch, onAddProduct, onAdjust, onOrder
   const riskItems = [...low].sort((a, b) => (a.daysCover ?? 0) - (b.daysCover ?? 0)).slice(0, 5);
   const slowItems = [...slow].sort((a, b) => productValue(b.product) - productValue(a.product)).slice(0, 4);
   return <div className="page-stack">
-    <PageHeader title="Stock" description="See what is on hand, what is moving and what needs reordering." actions={<Button onClick={onAddProduct}><Plus size={15} /> Add product</Button>} />
+    <PageHeader title="Stock" description="See what is on hand, what is moving and what needs reordering." actions={<div className="page-actions"><Button variant="outline" onClick={onQuickStock}><Package size={15} /> Record stock movement</Button><Button onClick={onAddProduct}><Plus size={15} /> Add product</Button></div>} />
     <div className="metric-grid metric-grid-four compact-metrics">
       <MetricCard label="Stock at cost" value={money(stockValue)} note="Current stock value" icon={Boxes} tone="slate" />
       <MetricCard label="Units sold · 30 days" value={numberText(unitsSold30)} note="Recorded product movement" icon={TrendingUp} tone="blue" />
@@ -2561,6 +2567,7 @@ function MorePage({ allowedModules, onNavigate }: {
   allowedModules: ModuleKey[]; onNavigate: (section: ModuleKey) => void;
 }) {
   const allDestinations: Array<{ id: ModuleKey; title: string; description: string; icon: LucideIcon }> = [
+    { id: 'records', title: 'Book & receipt inbox', description: 'Upload photos or PDFs of handwritten books and review extracted transactions.', icon: FileText },
     { id: 'reports', title: 'Reports & daily digest', description: 'Business numbers, Excel workbooks and PDF summaries.', icon: BarChart3 },
     { id: 'procurement', title: 'Supplier orders', description: 'Create orders, receive goods and follow supplier balances.', icon: ShoppingCart },
     { id: 'accounts', title: 'Financial records', description: 'Account balances, journals and trial balance.', icon: BookOpen },
@@ -2955,6 +2962,7 @@ function App() {
     const restore = async () => {
       const recovery = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery';
       if (recovery) { setAuthInitialMode('reset'); setShowAuthScreen(true); return; }
+      await restoreSessionFromUrl();
       const result = await restoreCloudSession();
       if (!active) return;
       const token = readPendingTeamInvitation();
@@ -3105,13 +3113,17 @@ function App() {
 
   const handleCloudSignUp = async (input: SignUpInput): Promise<void> => {
     const invitation = readPendingTeamInvitation();
+    // Preserve the business setup across email-confirmation redirects and sign-in.
+    savePendingOnboarding(input);
     const result = await signUpWithPassword(input);
     if (!result.user) throw new Error('Hesabu could not confirm that the account was created. Check your details and try again.');
     if (Array.isArray(result.user.identities) && result.user.identities.length === 0) {
       throw new Error('An account may already exist for this email address. Try signing in with your existing password.');
     }
     if (!result.session) {
-      throw new Error('Hesabu could not start your account session. Account setup is not ready on the server yet. Please try again shortly.');
+      const pendingError = new Error('Your account has been created. Check your email and confirm your address, then sign in with the same details. Your business setup has been saved on this device.') as Error & { code: string };
+      pendingError.code = 'email_confirmation_required';
+      throw pendingError;
     }
 
     if (invitation) {
@@ -4058,15 +4070,16 @@ function App() {
         </div>}
         {offlineMode && <div className="offline-status" role="status"><span className="offline-status-dot" /><span><strong>You’re offline.</strong> You can still view your saved records. Connect to the internet to record new sales, payments or stock changes.</span></div>}
         {active === 'overview' && <OverviewPage data={data} metrics={metrics} role={activeMember?.role ?? 'Owner'} onCreateSale={() => setDialog({ kind: 'sale' })} onCreateProduct={() => setDialog({ kind: 'product' })} onNavigate={navigate} onSelectInvoice={setSelectedInvoiceId} onRecordExpense={() => setDialog({ kind: 'expense' })} onRecordPayment={() => setDialog({ kind: 'stk' })} onRecordReceipt={() => setDialog({ kind: 'receipt' })} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
-        {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onSelectInvoice={setSelectedInvoiceId} />}
+        {active === 'sales' && <SalesPage data={data} search={search} onSearch={setSearch} onCreateSale={() => setDialog({ kind: 'sale' })} onOpenRecords={() => navigate('records')} onSelectInvoice={setSelectedInvoiceId} />}
         {active === 'payments' && <PaymentsPage data={data} metrics={metrics} search={search} onSearch={setSearch} onRequestPayment={() => setDialog({ kind: 'stk' })} onResolvePayment={resolvePayment} onAddReceipt={() => setDialog({ kind: 'receipt' })} onMatchReceipt={receiptId => setDialog({ kind: 'match-receipt', receiptId })} cloudMode={Boolean(cloudAccount)} />}
-        {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} />}
+        {active === 'inventory' && <InventoryPage data={data} search={search} onSearch={setSearch} onAddProduct={() => setDialog({ kind: 'product' })} onAdjust={productId => setDialog({ kind: 'adjust', productId })} onOrder={(productId, quantity) => setDialog({ kind: 'purchase', productId, quantity })} onQuickStock={() => setDialog({ kind: 'stock-actions' })} />}
         {active === 'procurement' && <ProcurementPage data={data} onCreatePurchase={() => setDialog({ kind: 'purchase' })} onReceiveOrder={orderId => setDialog({ kind: 'receive-purchase', purchaseOrderId: orderId })} onPaySupplier={supplierId => setDialog({ kind: 'supplier-payment', supplierId })} onAddSupplier={() => setDialog({ kind: 'supplier' })} />}
         {active === 'accounts' && <AccountsPage data={data} metrics={metrics} />}
         {active === 'reports' && <ReportsPage data={data} metrics={metrics} whatsappNumber={whatsappNumber} onWhatsAppUnavailable={requestWhatsAppDestination} role={activeMember?.role ?? 'Owner'} demoMode={demoMode} />}
         {active === 'integrations' && <SalesChannelsPage data={data} onCreateDemoOrder={createWebsiteOrder} cloudMode={Boolean(cloudAccount)} onNavigate={navigate} />}
         {active === 'settings' && <SettingsPage profile={data.profile} teamMembers={data.teamMembers} teamInvitations={data.teamInvitations ?? []} onSave={saveProfile} onAddMember={addTeamMember} onUpdateMember={updateTeamMember} onRevokeInvitation={revokeTeamInvitation} onCopyInvitation={copyTeamInvitation} canManageTeam={activeMember?.role === 'Owner' || activeMember?.role === 'Manager'} canAssignManager={activeMember?.role === 'Owner'} onReset={resetDemo} theme={theme} onThemeChange={setTheme} onOpenReports={() => navigate('reports')} whatsappNumber={whatsappNumber} onWhatsAppNumberChange={setWhatsAppNumber} onSaveWhatsApp={saveWhatsAppDestination} cloudMode={Boolean(cloudAccount)} onSignOut={() => { void handleCloudSignOut(); }} demoMode={demoMode} />}
         {active === 'more' && <MorePage allowedModules={allowedModules} onNavigate={navigate} />}
+        {active === 'records' && <DocumentInbox businessId={cloudAccount?.business.id} demoMode={demoMode} onNotify={notify} />}
       </div>
       <footer className="app-footer"><span>Hesabu · Business in balance</span><span><i /> {demoMode ? 'Sample workspace · No live business records' : 'Secure cloud workspace · Synced with Hesabu'}</span></footer>
     </main>
@@ -4116,9 +4129,11 @@ function App() {
     {dialog?.kind === 'stock-picker' && <StockPickerDialog products={data.products} onClose={() => setDialog(null)} onAdjust={adjustStock} />}
     {dialog?.kind === 'stock-actions' && <StockActionsDialog products={data.products} onClose={() => setDialog(null)}
       onAddProduct={() => setDialog({ kind: 'product' })}
-      onAddStock={() => setDialog({ kind: 'purchase' })}
+      onAddStock={() => setDialog({ kind: 'stock-add' })}
       onUpdateStock={() => setDialog({ kind: 'stock-picker' })}
       onRemoveStock={() => setDialog({ kind: 'stock-remove' })} />}
+    {dialog?.kind === 'stock-add' && <StockMovementDialog products={data.products} mode="add" onClose={() => setDialog(null)}
+      onSave={(productId, nextQuantity, reason) => adjustStock(productId, nextQuantity, reason)} />}
     {dialog?.kind === 'stock-remove' && <StockMovementDialog products={data.products} mode="remove" onClose={() => setDialog(null)}
       onSave={(productId, nextQuantity, reason) => adjustStock(productId, nextQuantity, reason)} />}
     {dialog?.kind === 'adjust' && selectedProduct && <AdjustStockDialog product={selectedProduct} onClose={() => setDialog(null)} onAdjust={(quantity, reason) => adjustStock(selectedProduct.id, quantity, reason)} />}

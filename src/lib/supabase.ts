@@ -180,6 +180,26 @@ async function validSession(): Promise<SupabaseSession | null> {
   }
 }
 
+export async function restoreSessionFromUrl(): Promise<void> {
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  const type = params.get('type');
+  if (!accessToken || !refreshToken || type === 'recovery') return;
+  const expiresIn = Number(params.get('expires_in') || 3600);
+  const user = await request<SupabaseUser>('auth/v1/user', { accessToken });
+  const session = normaliseSession({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    token_type: params.get('token_type') || 'bearer',
+    expires_in: expiresIn,
+    expires_at: Number(params.get('expires_at') || Math.floor(Date.now() / 1000) + expiresIn),
+    user,
+  });
+  writeSession(session);
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+}
+
 export async function signInWithPassword(email: string, password: string): Promise<SupabaseSession> {
   const payload = await request<Partial<SupabaseSession>>('auth/v1/token?grant_type=password', {
     method: 'POST',
@@ -254,24 +274,16 @@ export async function signUpWithPassword(input: SignUpInput): Promise<{ session:
     try {
       session = await signInWithPassword(input.email, input.password);
     } catch (error) {
-      if (error instanceof SupabaseRequestError && /email not confirmed|email_not_confirmed/i.test(error.message + ' ' + (error.code ?? ''))) {
-        throw new SupabaseRequestError(
-          'Account setup could not be completed.',
-          403,
-          'email_not_confirmed',
-        );
+      if (error instanceof SupabaseRequestError && (error.code === 'email_not_confirmed' || /email not confirmed|email_not_confirmed/i.test(error.message))) {
+        // Supabase has created the user but withholds a session until email
+        // confirmation. Let the UI preserve onboarding and explain the next step.
+        return { session: null, user };
       }
       throw error;
     }
   }
 
-  if (!session) {
-    throw new SupabaseRequestError(
-      'Account setup could not be completed.',
-      409,
-      'session_not_created',
-    );
-  }
+  if (!session) return { session: null, user };
 
   writeSession(session);
   return { session, user: user ?? session.user };
@@ -1016,4 +1028,160 @@ export async function saveCloudWhatsAppDestination(businessId: string, phone: st
   if (normalized && updated[0].whatsapp_recipient_phone !== normalized) {
     throw new SupabaseRequestError('The saved WhatsApp destination did not match the number entered. Reload settings and try again.', 502);
   }
+}
+
+
+export interface BusinessDocumentExtraction {
+  documentType: 'sales_record' | 'expense_receipt' | 'supplier_invoice' | 'other';
+  merchant: string;
+  documentDate: string;
+  currency: string;
+  subtotal: string;
+  tax: string;
+  total: string;
+  paymentMethod: string;
+  reference: string;
+  items: Array<{ name: string; quantity: string; unitPrice: string; lineTotal: string }>;
+  transactions: Array<{
+    activityType: string; date: string; description: string; counterparty: string;
+    quantity: string; unit: string; unitPrice: string; amount: string;
+    paymentMethod: string; reference: string; notes: string; confidence: 'low' | 'medium' | 'high';
+  }>;
+  notes: string;
+  uncertainties: string[];
+  confidence: 'low' | 'medium' | 'high';
+}
+
+export interface BusinessDocumentRecord {
+  id: string;
+  business_id: string;
+  uploaded_by: string;
+  object_path: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: number;
+  document_type: 'sales_record' | 'expense_receipt' | 'supplier_invoice' | 'other';
+  note: string | null;
+  processing_status: 'awaiting_review' | 'reviewed' | 'archived';
+  extraction_status: 'not_started' | 'processing' | 'ready' | 'failed';
+  extraction_attempts: number;
+  extraction_error: string | null;
+  extracted_data: BusinessDocumentExtraction | null;
+  created_at: string;
+}
+
+const BUSINESS_DOCUMENT_SELECT = 'id,business_id,uploaded_by,object_path,file_name,content_type,size_bytes,document_type,note,processing_status,extraction_status,extraction_attempts,extraction_error,extracted_data,created_at';
+
+export async function listBusinessDocuments(businessId: string): Promise<BusinessDocumentRecord[]> {
+  const query = new URLSearchParams({
+    select: BUSINESS_DOCUMENT_SELECT,
+    business_id: 'eq.' + businessId,
+    order: 'created_at.desc',
+    limit: '50',
+  });
+  return request<BusinessDocumentRecord[]>('rest/v1/business_documents?' + query.toString());
+}
+
+export async function uploadBusinessDocument(
+  businessId: string,
+  file: File,
+  documentType: BusinessDocumentRecord['document_type'],
+  note = '',
+): Promise<BusinessDocumentRecord> {
+  const session = await validSession();
+  if (!session) throw new SupabaseRequestError('Sign in again before uploading a business record.', 401);
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+  if (!allowedTypes.includes(file.type)) throw new SupabaseRequestError('Choose a JPG, PNG, WebP image or PDF document.', 415);
+  if (!file.size || file.size > 8 * 1024 * 1024) throw new SupabaseRequestError('Files must be smaller than 8 MB.', 413);
+
+  const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-100) || 'business-record';
+  const objectPath = businessId + '/' + session.user.id + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName;
+  const storageUrl = projectUrl + '/storage/v1/object/business-photos/' + objectPath.split('/').map(encodeURIComponent).join('/');
+  let uploadResponse: Response;
+  try {
+    uploadResponse = await fetch(storageUrl, {
+      method: 'POST',
+      headers: {
+        apikey: publishableKey,
+        Authorization: 'Bearer ' + session.access_token,
+        'Content-Type': file.type,
+        'x-upsert': 'false',
+      },
+      body: file,
+    });
+  } catch {
+    throw new SupabaseRequestError('Could not reach file storage. Check your connection and try again.', 0);
+  }
+  if (!uploadResponse.ok) throw new SupabaseRequestError('The file could not be uploaded. Check your connection and business access, then try again.', uploadResponse.status);
+
+  try {
+    const rows = await request<BusinessDocumentRecord[]>('rest/v1/business_documents?select=' + encodeURIComponent(BUSINESS_DOCUMENT_SELECT), {
+      method: 'POST',
+      accessToken: session.access_token,
+      prefer: 'return=representation',
+      body: [{
+        business_id: businessId,
+        uploaded_by: session.user.id,
+        object_path: objectPath,
+        file_name: file.name.slice(0, 180),
+        content_type: file.type,
+        size_bytes: file.size,
+        document_type: documentType,
+        note: note.trim().slice(0, 500) || null,
+      }],
+    });
+    if (!rows?.[0]) throw new SupabaseRequestError('The file was uploaded but its business record could not be created.', 502);
+    return rows[0];
+  } catch (error) {
+    // Remove the private object if its metadata row could not be committed.
+    try {
+      await fetch(projectUrl + '/storage/v1/object/business-photos', {
+        method: 'DELETE',
+        headers: {
+          apikey: publishableKey,
+          Authorization: 'Bearer ' + session.access_token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prefixes: [objectPath] }),
+      });
+    } catch { /* A later storage cleanup can remove an orphaned object. */ }
+    throw error;
+  }
+}
+
+export async function deleteBusinessDocument(document: BusinessDocumentRecord): Promise<void> {
+  const session = await validSession();
+  if (!session) throw new SupabaseRequestError('Sign in again before deleting this upload.', 401);
+
+  const storageResponse = await fetch(projectUrl + '/storage/v1/object/business-photos', {
+    method: 'DELETE',
+    headers: {
+      apikey: publishableKey,
+      Authorization: 'Bearer ' + session.access_token,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prefixes: [document.object_path] }),
+  });
+  if (!storageResponse.ok && storageResponse.status !== 404) {
+    throw new SupabaseRequestError('The stored file could not be removed. Refresh and try again.', storageResponse.status);
+  }
+
+  await request('rest/v1/business_documents?id=eq.' + encodeURIComponent(document.id), {
+    method: 'DELETE',
+    accessToken: session.access_token,
+    prefer: 'return=minimal',
+  });
+}
+
+export async function processBusinessDocument(
+  businessId: string,
+  documentId: string,
+): Promise<{ extraction: BusinessDocumentExtraction; cached: boolean }> {
+  const session = await validSession();
+  if (!session) throw new SupabaseRequestError('Sign in again before reading this document.', 401);
+  return request<{ extraction: BusinessDocumentExtraction; cached: boolean }>('functions/v1/process-business-document', {
+    method: 'POST',
+    accessToken: session.access_token,
+    body: { businessId, documentId },
+  });
 }

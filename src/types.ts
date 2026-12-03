@@ -1,4 +1,4 @@
-export type ModuleKey = 'overview' | 'sales' | 'payments' | 'inventory' | 'procurement' | 'accounts' | 'reports' | 'integrations' | 'settings' | 'more';
+export type ModuleKey = 'overview' | 'sales' | 'payments' | 'inventory' | 'procurement' | 'accounts' | 'reports' | 'integrations' | 'settings' | 'more' | 'records';
 export type PaymentChannel = 'mpesa' | 'cash' | 'bank' | 'card' | 'credit';
 export type SaleType = 'walk_in' | 'pay_on_delivery' | 'credit' | 'enquiry';
 export type PaymentStatus = 'pending' | 'succeeded' | 'failed' | 'reversed';
