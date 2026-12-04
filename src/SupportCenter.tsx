@@ -30,7 +30,7 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
     } catch { setError('Help content could not be loaded. You can still send a support request.'); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void load(); }, [userId]);
+  useEffect(() => { void load(); }, [userId, businessId]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
