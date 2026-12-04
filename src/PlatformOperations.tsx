@@ -41,7 +41,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [search, setSearch] = useState('');
   const [ticketResponses, setTicketResponses] = useState<Record<string, string>>({});
-  const [subscriptionDrafts, setSubscriptionDrafts] = useState<Record<string, { plan_code: string; status: string }>>({});
+  const [subscriptionDrafts, setSubscriptionDrafts] = useState<Record<string, { plan_code: string; status: string; payment_reference: string }>>({});
   const [marketerForm, setMarketerForm] = useState({ full_name: '', email: '', phone: '', county: '', referral_code: '', commission_rate: '0', notes: '' });
   const [faqForm, setFaqForm] = useState({ category: 'Getting started', question: '', answer: '', published: true });
 
@@ -60,7 +60,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
       setFaqs(faqRows);
       setPlans(planRows);
       setSubscriptionDrafts(Object.fromEntries(businessRows.map(row => [row.business_id, {
-        plan_code: row.plan_code || 'basic', status: row.subscription_status || 'pending',
+        plan_code: row.plan_code || 'basic', status: row.subscription_status || 'pending', payment_reference: row.payment_reference || '',
       }])));
     } catch {
       setError('The operations data could not be loaded. Check your connection and platform access, then retry.');
@@ -114,6 +114,8 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
       await saveBusinessSubscription({
         business_id: business.business_id, plan_code: draft.plan_code, status: draft.status,
         current_period_start: draft.status === 'active' ? new Date().toISOString() : null,
+        current_period_end: draft.status === 'active' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() : null,
+        payment_reference: draft.payment_reference.trim() || null,
       });
       await load();
       onNotify('Subscription updated', business.business_name + ' now has ' + draft.plan_code + ' access.');
@@ -179,11 +181,11 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
         {tab === 'businesses' && <section className="hesabu-ops-content">
           <div className="hesabu-ops-toolbar"><div><h2>Business accounts</h2><p>Manage onboarding and activate a subscription after payment confirmation.</p></div><label><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search businesses"/></label></div>
           <div className="hesabu-ops-table-wrap"><table><thead><tr><th>Business</th><th>Owner</th><th>Plan</th><th>Subscription</th><th>Action</th></tr></thead><tbody>
-            {filteredBusinesses.map(row => { const draft = subscriptionDrafts[row.business_id] || { plan_code: 'basic', status: 'pending' }; return <tr key={row.business_id}>
+            {filteredBusinesses.map(row => { const draft = subscriptionDrafts[row.business_id] || { plan_code: 'basic', status: 'pending', payment_reference: '' }; return <tr key={row.business_id}>
               <td><strong>{row.business_name}</strong><small>{row.industry || 'General'} · {row.county || 'Kenya'}</small></td>
               <td>{row.owner_name}<small>{row.owner_email}</small></td>
               <td><select value={draft.plan_code} onChange={event => setSubscriptionDrafts(old => ({ ...old, [row.business_id]: { ...draft, plan_code: event.target.value } }))}>{plans.map(plan => <option key={plan.code} value={plan.code}>{plan.name} · KSh {plan.monthly_price_kes}</option>)}</select></td>
-              <td><select value={draft.status} onChange={event => setSubscriptionDrafts(old => ({ ...old, [row.business_id]: { ...draft, status: event.target.value } }))}>{['pending','pilot','trialing','active','past_due','cancelled','expired'].map(status => <option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select></td>
+              <td><select value={draft.status} onChange={event => setSubscriptionDrafts(old => ({ ...old, [row.business_id]: { ...draft, status: event.target.value } }))}>{['pending','pilot','trialing','active','past_due','cancelled','expired'].map(status => <option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select><input aria-label="Payment reference" value={draft.payment_reference} onChange={event => setSubscriptionDrafts(old => ({ ...old, [row.business_id]: { ...draft, payment_reference: event.target.value } }))} placeholder="M-Pesa ref (optional)" style={{display:'block',marginTop:6,width:150}} /></td>
               <td><button className="hesabu-ops-primary small" disabled={saving} onClick={() => void handleSubscriptionSave(row)}>Save</button></td>
             </tr>; })}
             {!filteredBusinesses.length && <tr><td colSpan={5}>No matching businesses.</td></tr>}
