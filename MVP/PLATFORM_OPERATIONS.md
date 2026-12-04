@@ -47,4 +47,4 @@ Basic includes core sales, expenses, stock, customer/supplier balances and basic
 - Public users can read published FAQs and active package descriptions only.
 - Support intake currently requires an authenticated customer account. Email/push notifications are not yet connected.
 - Supabase Auth's leaked-password protection remains disabled and should be enabled in Auth security settings before broad public onboarding.
-- The operations UI is on the preview branch. The database migrations are additive; they create new platform tables, policies, indexes and seed data without rewriting existing business transactions.
+- The operations UI is on the preview branch. The database migrations are additive; they create new platform tables, policies, indexes, entitlement checks and seed data without rewriting existing business transactions.
