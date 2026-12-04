@@ -1110,6 +1110,16 @@ export async function uploadBusinessDocument(
   if (!allowedTypes.includes(file.type)) throw new SupabaseRequestError('Choose a JPG, PNG, WebP image or PDF document.', 415);
   if (!file.size || file.size > 8 * 1024 * 1024) throw new SupabaseRequestError('Files must be smaller than 8 MB.', 413);
 
+  const entitlements = await request<BusinessEntitlements>('rest/v1/rpc/get_business_entitlements', {
+    method: 'POST', accessToken: session.access_token, body: { p_business_id: businessId },
+  });
+  if (!entitlements.can_upload_document) {
+    throw new SupabaseRequestError(
+      'Your ' + entitlements.plan_name + ' package includes ' + entitlements.limits.monthly_documents + ' document captures per month. Upgrade your package to upload more.',
+      403,
+    );
+  }
+
   const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-100) || 'business-record';
   const objectPath = businessId + '/' + session.user.id + '/' + Date.now() + '-' + crypto.randomUUID() + '-' + safeName;
   const storageUrl = projectUrl + '/storage/v1/object/business-photos/' + objectPath.split('/').map(encodeURIComponent).join('/');
@@ -1202,6 +1212,24 @@ export async function processBusinessDocument(
   });
 }
 
+
+export interface BusinessEntitlements {
+  plan_code: string;
+  plan_name: string;
+  monthly_price_kes: number;
+  status: string;
+  limits: { team_members: number; monthly_documents: number; products: number };
+  usage: { team_members: number; monthly_documents: number; products: number };
+  can_add_product: boolean;
+  can_invite_member: boolean;
+  can_upload_document: boolean;
+}
+
+export async function getBusinessEntitlements(businessId: string): Promise<BusinessEntitlements> {
+  return request<BusinessEntitlements>('rest/v1/rpc/get_business_entitlements', {
+    method: 'POST', body: { p_business_id: businessId },
+  });
+}
 
 export interface PlatformAccess {
   role: 'admin' | 'support';
