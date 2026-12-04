@@ -1248,6 +1248,9 @@ export interface PlatformBusiness {
   owner_email: string;
   plan_code: string | null;
   subscription_status: string | null;
+  payment_reference: string | null;
+  current_period_start: string | null;
+  current_period_end: string | null;
 }
 
 export async function getPlatformAccess(userId: string): Promise<PlatformAccess | null> {
