@@ -157,13 +157,13 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
         {tab === 'overview' && <section className="hesabu-ops-content">
           <div className="hesabu-ops-welcome"><div><span>PLATFORM SNAPSHOT</span><h2>Keep the operation moving.</h2><p>Track new businesses, subscriptions and customer requests from one place.</p></div><button onClick={() => setTab('support')}>Open support desk <ChevronRight size={16}/></button></div>
           <div className="hesabu-ops-metrics">
-            {[
+            {([
               ['Businesses', metrics.businesses, Building2],
               ['Active plans', metrics.active_subscriptions, CreditCard],
               ['Awaiting activation', metrics.pending_subscriptions, ClipboardList],
               ['Open support', metrics.open_tickets, LifeBuoy],
               ['Active marketers', metrics.active_marketers, Megaphone],
-            ].map(([label, value, Icon]) => <div className="hesabu-ops-metric" key={String(label)}><span><Icon size={17}/>{String(label)}</span><strong>{Number(value).toLocaleString()}</strong></div>)}
+            ] as Array<[string, number, typeof Building2]>).map(([label, value, Icon]) => <div className="hesabu-ops-metric" key={label}><span><Icon size={17}/>{label}</span><strong>{value.toLocaleString()}</strong></div>)}
           </div>
           <div className="hesabu-ops-grid">
             <section className="hesabu-ops-panel"><div className="hesabu-ops-panel-head"><h3>Latest businesses</h3><button onClick={() => setTab('businesses')}>View all <ChevronRight size={14}/></button></div>
