@@ -181,16 +181,22 @@ create policy platform_tickets_admin_delete
 on public.platform_tickets for delete to authenticated
 using ((select app_private.is_platform_admin()));
 
-create policy platform_faqs_public_read
-on public.platform_faqs for select to anon, authenticated
+create policy platform_faqs_anon_read
+on public.platform_faqs for select to anon
+using (published = true);
+create policy platform_faqs_authenticated_read
+on public.platform_faqs for select to authenticated
 using (published = true or (select app_private.is_platform_staff()));
 create policy platform_faqs_staff_manage
 on public.platform_faqs for all to authenticated
 using ((select app_private.is_platform_staff()))
 with check ((select app_private.is_platform_staff()));
 
-create policy subscription_plans_public_read
-on public.subscription_plans for select to anon, authenticated
+create policy subscription_plans_anon_read
+on public.subscription_plans for select to anon
+using (active = true);
+create policy subscription_plans_authenticated_read
+on public.subscription_plans for select to authenticated
 using (active = true or (select app_private.is_platform_staff()));
 create policy subscription_plans_admin_manage
 on public.subscription_plans for all to authenticated
