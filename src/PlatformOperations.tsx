@@ -26,13 +26,14 @@ const tabs: Array<{ id: Tab; label: string; icon: typeof Building2 }> = [
   { id: 'plans', label: 'Subscriptions', icon: CreditCard },
 ];
 
-export default function PlatformOperations({ userName, onClose, onNotify }: {
-  userName: string; onClose: () => void; onNotify: (title: string, detail?: string) => void;
+export default function PlatformOperations({ userName, onClose }: {
+  userName: string; onClose: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('overview');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState('');
   const [metrics, setMetrics] = useState<Metrics>(emptyMetrics);
   const [businesses, setBusinesses] = useState<PlatformBusiness[]>([]);
   const [tickets, setTickets] = useState<PlatformTicket[]>([]);
@@ -88,7 +89,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
       });
       setMarketerForm({ full_name: '', email: '', phone: '', county: '', referral_code: '', commission_rate: '0', notes: '' });
       await load();
-      onNotify('Marketer added', 'The marketer is now in your Hesabu team register.');
+      setFeedback('Marketer added to the Hesabu team register.');
     } catch {
       setError('Could not add marketer. Check that the email and referral code are unique.');
     } finally { setSaving(false); }
@@ -102,7 +103,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
         staff_response: ticketResponses[ticket.id] ?? ticket.staff_response,
       });
       await load();
-      onNotify('Ticket updated', 'The support record has been saved.');
+      setFeedback('Support request updated. The customer can see your reply in their Help Centre.');
     } catch { setError('Ticket update failed. Please retry.'); }
     finally { setSaving(false); }
   };
@@ -118,7 +119,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
         payment_reference: draft.payment_reference.trim() || null,
       });
       await load();
-      onNotify('Subscription updated', business.business_name + ' now has ' + draft.plan_code + ' access.');
+      setFeedback(business.business_name + ' subscription updated to ' + draft.plan_code.toUpperCase() + '.');
     } catch { setError('Subscription could not be saved. Verify the plan and retry.'); }
     finally { setSaving(false); }
   };
@@ -130,7 +131,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
       await savePlatformFaq({ ...faqForm, sort_order: faqForm.id ? (faqs.find(item => item.id === faqForm.id)?.sort_order ?? faqs.length) : faqs.length });
       setFaqForm({ category: 'Getting started', question: '', answer: '', published: true });
       await load();
-      onNotify(faqForm.id ? 'Help article updated' : 'Help article saved', 'The help centre content has been updated.');
+      setFeedback(faqForm.id ? 'Help article updated.' : 'Help article saved.');
     } catch { setError('The help article could not be saved.'); }
     finally { setSaving(false); }
   };
@@ -142,7 +143,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
       await deletePlatformFaq(faq.id);
       if (faqForm.id === faq.id) setFaqForm({ category: 'Getting started', question: '', answer: '', published: true });
       await load();
-      onNotify('Help article deleted');
+      setFeedback('Help article deleted.');
     } catch { setError('The help article could not be deleted.'); }
     finally { setSaving(false); }
   };
@@ -171,6 +172,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
         <div className="hesabu-ops-user"><span>{userName}</span><button onClick={() => void load()} aria-label="Refresh operations data"><RefreshCw size={17}/></button><button onClick={onClose} aria-label="Close operations portal"><X size={18}/></button></div>
       </header>
       {error && <div className="hesabu-ops-error" role="alert">{error}<button onClick={() => setError('')}><X size={14}/></button></div>}
+      {feedback && <div className="hesabu-ops-success" role="status">{feedback}<button onClick={() => setFeedback('')}><X size={14}/></button></div>}
       {loading ? <div className="hesabu-ops-loading"><LoaderCircle className="spin" size={24}/> Loading platform data…</div> : <>
         {tab === 'overview' && <section className="hesabu-ops-content">
           <div className="hesabu-ops-welcome"><div><span>PLATFORM SNAPSHOT</span><h2>Keep the operation moving.</h2><p>Track new businesses, subscriptions and customer requests from one place.</p></div><button onClick={() => setTab('support')}>Open support desk <ChevronRight size={16}/></button></div>
@@ -213,7 +215,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
             <div className="hesabu-ops-ticket-top"><div><span className="hesabu-ops-ticket-category">{ticket.category.replaceAll('_',' ')}</span><h3>{ticket.subject}</h3><p>{ticket.requester_name} · {ticket.requester_email} · {new Date(ticket.created_at).toLocaleString()}</p></div><span className={'hesabu-ops-status status-' + ticket.status}>{ticket.status.replaceAll('_',' ')}</span></div>
             <p className="hesabu-ops-ticket-message">{ticket.message}</p>
             <div className="hesabu-ops-ticket-controls"><label>Status<select value={ticket.status} onChange={event => setTickets(rows => rows.map(row => row.id === ticket.id ? { ...row, status: event.target.value } : row))}>{['new','open','waiting_customer','resolved','closed'].map(status => <option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select></label><label>Priority<select value={ticket.priority} onChange={event => setTickets(rows => rows.map(row => row.id === ticket.id ? { ...row, priority: event.target.value } : row))}>{['low','normal','high','urgent'].map(status => <option key={status} value={status}>{status}</option>)}</select></label></div>
-            <textarea value={ticketResponses[ticket.id] ?? ticket.staff_response ?? ''} onChange={event => setTicketResponses(old => ({ ...old, [ticket.id]: event.target.value }))} placeholder="Internal response / reply to customer…"/>
+            <textarea value={ticketResponses[ticket.id] ?? ticket.staff_response ?? ''} onChange={event => setTicketResponses(old => ({ ...old, [ticket.id]: event.target.value }))} placeholder="Reply shown in the customer's Help Centre. No email notification is sent yet."/>
             <button className="hesabu-ops-primary" disabled={saving} onClick={() => void handleTicketSave(ticket)}><Save size={15}/> Save ticket</button>
           </article>)}
           {!tickets.length && <p className="hesabu-ops-empty">No support requests have been received yet.</p>}</div>
@@ -222,6 +224,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
           <div className="hesabu-ops-toolbar"><div><h2>Marketer onboarding</h2><p>Register field marketers, assign referral codes and manage commission agreements.</p></div></div>
           <form className="hesabu-ops-form" onSubmit={handleCreateMarketer}>
             <h3><Plus size={17}/> Add a marketer</h3>
+            <p className="hesabu-ops-note">This is the staff-managed marketer register. Marketer sign-in accounts and automatic referral attribution are not enabled yet.</p>
             <div className="hesabu-ops-form-grid">
               <label>Full name<input required value={marketerForm.full_name} onChange={event => setMarketerForm(old => ({ ...old, full_name: event.target.value }))} placeholder="Marketer name"/></label>
               <label>Email<input type="email" required value={marketerForm.email} onChange={event => setMarketerForm(old => ({ ...old, email: event.target.value }))} placeholder="name@example.com"/></label>
