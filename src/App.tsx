@@ -3977,7 +3977,6 @@ function App() {
     return <PlatformOperations
       userName={String(cloudAccount.user.user_metadata?.display_name || cloudAccount.user.email || 'Platform admin')}
       onClose={() => setPlatformMode(false)}
-      onNotify={notify}
     />;
   }
   if (cloudRestoring) return <main className="auth-page"><section className="cloud-account-card cloud-loading-card"><span className="brand-mark"><HesabuMark /></span><h1>Hesabu</h1><p>Getting your business ready…</p></section></main>;
@@ -4172,7 +4171,6 @@ function App() {
       name={activeMember?.name || data.profile.owner || 'Business owner'}
       email={cloudAccount.user.email || data.profile.email}
       onClose={() => setSupportOpen(false)}
-      onNotify={notify}
     />}
   </div>;
 }
