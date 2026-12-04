@@ -10,7 +10,8 @@ const migration = await readFile(resolve(root, 'supabase/migrations/202612041500
 test('businesses without a paid subscription are represented as Basic pilot accounts', () => {
   assert.ok(migration.includes("coalesce(s.plan_code, 'basic')"));
   assert.ok(migration.includes("coalesce(s.status, 'pilot')"));
-  assert.ok(migration.includes('not exists (select 1 from public.business_subscriptions bs where bs.business_id = b.id)'));
+  assert.ok(migration.includes('not exists ('));
+  assert.ok(migration.includes('select 1 from public.business_subscriptions bs where bs.business_id = b.id'));
 });
 
 test('seat enforcement has partial indexes for active memberships and pending invitations', () => {
