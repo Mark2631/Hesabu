@@ -10,7 +10,7 @@ The portal currently contains:
 - **Businesses:** a paginated RPC (maximum 100 per request) returning only business identity, owner contact, county, industry and subscription metadata. It does not expose sales, stock, expenses or ledger rows.
 - **Support desk:** review and update customer inquiries, complaints, billing questions and technical requests. Customers can see staff responses in their Help Centre request history.
 - **Marketers:** a staff-managed marketer register with referral codes, territory, commission rate and status. This is not yet a marketer login/invitation system; marketers cannot access the portal or submit leads themselves.
-- **Help centre:** publish concise FAQs. Six starter answers are seeded.
+- **Help centre:** create, edit, publish/unpublish and delete concise FAQs. Six starter answers are seeded.
 - **Subscriptions:** assign a plan, status and optional payment reference. Activation is manual during the pilot.
 
 All platform tables have RLS. The helper functions in `app_private` check the caller's platform role. Business owners and managers can read only their own business subscription. Customers can create and read only their own support requests. Platform access is not inherited from being a business owner.
