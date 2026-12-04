@@ -3,9 +3,9 @@ import { ArrowLeft, BookOpen, CircleHelp, CreditCard, LifeBuoy, LoaderCircle, Me
 import { getBusinessEntitlements, getMySupportTickets, getPlatformFaqs, getSubscriptionPlans, submitSupportTicket, type BusinessEntitlements, type PlatformFaq, type PlatformTicket, type SubscriptionPlan } from './lib/supabase';
 import './support-center.css';
 
-export default function SupportCenter({ userId, businessId, name, email, onClose, onNotify }: {
+export default function SupportCenter({ userId, businessId, name, email, onClose }: {
   userId: string; businessId: string; name: string; email: string;
-  onClose: () => void; onNotify: (title: string, detail?: string) => void;
+  onClose: () => void;
 }) {
   const [faqs, setFaqs] = useState<PlatformFaq[]>([]);
   const [tickets, setTickets] = useState<PlatformTicket[]>([]);
@@ -14,6 +14,7 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [category, setCategory] = useState('inquiry');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -39,7 +40,7 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
       await submitSupportTicket({ business_id: businessId, requester_user_id: userId, requester_name: name || 'Hesabu customer', requester_email: email, category, subject: subject.trim(), message: message.trim() });
       setSubject(''); setMessage('');
       await load();
-      onNotify('Request received', 'Your message is now in the Hesabu support queue.');
+      setSuccess('Your request has been received. You can track its status below.');
     } catch { setError('Your request could not be sent. Check your connection and try again.'); }
     finally { setSaving(false); }
   };
@@ -50,6 +51,7 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
       <div className="hesabu-support-body">
         <div className="hesabu-support-intro"><span><LifeBuoy size={20}/></span><div><h2>How can we help?</h2><p>Search the common questions or send our team a message. Your request stays linked to your business.</p></div></div>
         {error && <div className="hesabu-support-error" role="alert">{error}</div>}
+        {success && <div className="hesabu-support-success" role="status">{success}</div>}
         <section className="hesabu-support-section"><div className="hesabu-support-section-title"><BookOpen size={16}/><h3>Common questions</h3></div>
           {loading ? <p className="hesabu-support-muted"><LoaderCircle size={15}/> Loading help articles…</p> : faqs.length ? faqs.map(faq => <article className="hesabu-support-faq" key={faq.id}><button onClick={() => setExpanded(expanded === faq.id ? null : faq.id)}><span>{faq.question}</span><span>{expanded === faq.id ? '−' : '+'}</span></button>{expanded === faq.id && <p>{faq.answer}</p>}</article>) : <p className="hesabu-support-muted">Help articles will appear here as the Hesabu team publishes them.</p>}
         </section>
