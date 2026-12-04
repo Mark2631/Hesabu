@@ -254,7 +254,10 @@ returns table (
   owner_name text,
   owner_email text,
   plan_code text,
-  subscription_status text
+  subscription_status text,
+  payment_reference text,
+  current_period_start timestamptz,
+  current_period_end timestamptz
 )
 language sql
 stable
@@ -264,7 +267,7 @@ as $$
   select b.id, b.name, b.industry, b.county, b.created_at,
     coalesce(nullif(trim(p.display_name), ''), 'Business owner'),
     coalesce(u.email, ''),
-    s.plan_code, s.status
+    s.plan_code, s.status, s.payment_reference, s.current_period_start, s.current_period_end
   from public.businesses b
   left join public.profiles p on p.id = b.owner_id
   left join auth.users u on u.id = b.owner_id
@@ -322,6 +325,16 @@ on conflict (code) do update set
   active = true,
   sort_order = excluded.sort_order,
   updated_at = now();
+
+insert into public.platform_faqs (category, question, answer, published, sort_order)
+values
+  ('Getting started', 'How do I record my first sale?', 'Open Sales, choose Record sale, add the products and quantities, then select whether payment was received now or is still outstanding. Hesabu updates the related stock and business records together.', true, 1),
+  ('Book capture', 'How do I upload a photo of my cashbook?', 'Open Sales or the Book & receipt inbox, choose Add document, then take a clear photo or select a PDF. Keep the page flat, include the full page and review the extracted suggestions before adding anything to your ledger.', true, 2),
+  ('Book capture', 'Does Hesabu post AI-extracted figures automatically?', 'No. Extracted figures are suggestions only. Review the date, amounts and descriptions, correct anything that is wrong, and explicitly approve entries before they become business records.', true, 3),
+  ('Uploads', 'Can I remove a document I uploaded by mistake?', 'Yes. Open the Book & receipt inbox, find the document and use Cancel or Delete. Removing a document from the inbox does not delete any financial entries you have already approved from it.', true, 4),
+  ('Payments', 'Does Hesabu automatically send an M-Pesa STK Push?', 'Not yet. You can record payments that have already been received and prepare payment requests for training. Live Safaricom STK Push and automatic callback reconciliation are not enabled.', true, 5),
+  ('Subscriptions', 'What is included in Basic, Gold and Diamond?', 'Basic is KSh 199 per month, Gold is KSh 299 per month and Diamond is KSh 599 per month. Each package has different document-capture allowances, team limits and support levels. Contact Hesabu through this help centre to arrange activation during the pilot.', true, 6)
+on conflict do nothing;
 
 -- Grant the initial platform owner by natural key, not by a generated UUID.
 insert into public.platform_members (user_id, role, status)
