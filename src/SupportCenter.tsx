@@ -66,10 +66,10 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
           <div className="hesabu-support-plan-list">{plans.map(plan => <article key={plan.code}>
             <div><strong>{plan.name}</strong><span>KSh {plan.monthly_price_kes} / month</span></div>
             <p>{plan.description}</p>
-            <small>{plan.limits.team_members} team seats · {plan.limits.monthly_documents} document captures / month</small>
+            <small>{plan.limits.team_members} team seats · {plan.limits.monthly_documents} document captures / month · {plan.limits.products.toLocaleString()} active products</small>
             <button type="button" onClick={() => { setCategory('billing'); setSubject('Subscription enquiry: ' + plan.name); setMessage('I would like to know how to activate the ' + plan.name + ' package at KSh ' + plan.monthly_price_kes + ' per month.'); }}>Ask about {plan.name}</button>
           </article>)}</div>
-          <p className="hesabu-support-muted">Subscriptions are activated manually during the pilot. Hesabu does not collect or simulate payments in this screen. Package allowances are published now; automatic usage enforcement is still being completed.</p>
+          <p className="hesabu-support-muted">Subscriptions are activated manually during the pilot. Hesabu does not collect or simulate payments in this screen. Product, team-seat and document allowances are enforced by the database. M-Pesa and recurring billing remain manual during the pilot.</p>
         </section>
         <form className="hesabu-support-form" onSubmit={submit}>
           <div className="hesabu-support-section-title"><MessageSquare size={16}/><h3>Send a request</h3></div>
