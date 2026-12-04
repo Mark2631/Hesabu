@@ -32,7 +32,7 @@ import {
   listMyBusinesses, postCloudExpense, postCloudPayment, postCloudSaleWithType,
   postCloudSupplierPayment, postCloudUnmatchedReceipt, matchCloudUnmatchedReceipt, receiveCloudPurchaseOrder, restoreCloudSession,
   saveBusinessPreferences, saveCloudBusinessProfile, saveCloudWhatsAppDestination, updateCloudBusinessMember, revokeCloudBusinessInvitation,
-  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl,
+  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl, getPlatformAccess,
   type SignUpInput, type SupabaseUser,
 } from './lib/supabase';
 import type {
@@ -3265,15 +3265,7 @@ function App() {
     const offline = () => setOfflineMode(true);
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
-    if (platformMode && cloudAccount && platformRole) {
-    return <PlatformOperations
-      userName={String(cloudAccount.user.user_metadata?.display_name || cloudAccount.user.email || 'Platform admin')}
-      onClose={() => setPlatformMode(false)}
-      onNotify={notify}
-    />;
-  }
-
-  return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
+    return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, [cloudAccount?.business.id]);
 
   const navigate = (section: ModuleKey) => {
@@ -4026,7 +4018,15 @@ function App() {
           {!sidebarCollapsed && <div className="nav-group-label">{group.title}</div>}
           {group.items.map(item => {
             const Icon = item.icon;
-            return <button key={item.id} title={sidebarCollapsed ? item.label : undefined} onClick={() => navigate(item.id)} className={'nav-item ' + (active === item.id ? 'nav-item-active' : '')}>
+            if (platformMode && cloudAccount && platformRole) {
+    return <PlatformOperations
+      userName={String(cloudAccount.user.user_metadata?.display_name || cloudAccount.user.email || 'Platform admin')}
+      onClose={() => setPlatformMode(false)}
+      onNotify={notify}
+    />;
+  }
+
+  return <button key={item.id} title={sidebarCollapsed ? item.label : undefined} onClick={() => navigate(item.id)} className={'nav-item ' + (active === item.id ? 'nav-item-active' : '')}>
               <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
               {item.id === 'inventory' && data.products.some(product => product.quantity <= product.reorderLevel) && <i className="nav-alert" />}
               {item.id === 'payments' && data.payments.some(payment => payment.status === 'pending') && <i className="nav-alert nav-alert-blue" />}
