@@ -356,4 +356,30 @@ create trigger business_subscriptions_set_updated_at
 before update on public.business_subscriptions
 for each row execute function app_private.set_updated_at();
 
+
+-- Resolve the existing pilot performance-advisor findings without removing useful indexes.
+create index if not exists business_documents_uploaded_by_idx
+  on public.business_documents(uploaded_by);
+create index if not exists business_feedback_business_id_idx
+  on public.business_feedback(business_id);
+create index if not exists business_feedback_submitted_by_idx
+  on public.business_feedback(submitted_by);
+
+drop policy if exists business_documents_insert_uploader on public.business_documents;
+create policy business_documents_insert_uploader
+on public.business_documents for insert to authenticated
+with check (
+  uploaded_by = (select auth.uid())
+  and app_private.is_business_member(business_id)
+  and object_path like (business_id::text || '/' || (select auth.uid())::text || '/%')
+);
+
+drop policy if exists business_feedback_insert_member on public.business_feedback;
+create policy business_feedback_insert_member
+on public.business_feedback for insert to authenticated
+with check (
+  submitted_by = (select auth.uid())
+  and app_private.is_business_member(business_id)
+);
+
 commit;
