@@ -60,7 +60,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
       setFaqs(faqRows);
       setPlans(planRows);
       setSubscriptionDrafts(Object.fromEntries(businessRows.map(row => [row.business_id, {
-        plan_code: row.plan_code || 'basic', status: row.subscription_status || 'pending', payment_reference: row.payment_reference || '',
+        plan_code: row.plan_code || 'basic', status: row.subscription_status || 'pilot', payment_reference: row.payment_reference || '',
       }])));
     } catch {
       setError('The operations data could not be loaded. Check your connection and platform access, then retry.');
@@ -181,7 +181,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
         {tab === 'businesses' && <section className="hesabu-ops-content">
           <div className="hesabu-ops-toolbar"><div><h2>Business accounts</h2><p>Manage onboarding and activate a subscription after payment confirmation.</p></div><label><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search businesses"/></label></div>
           <div className="hesabu-ops-table-wrap"><table><thead><tr><th>Business</th><th>Owner</th><th>Plan</th><th>Subscription</th><th>Action</th></tr></thead><tbody>
-            {filteredBusinesses.map(row => { const draft = subscriptionDrafts[row.business_id] || { plan_code: 'basic', status: 'pending', payment_reference: '' }; return <tr key={row.business_id}>
+            {filteredBusinesses.map(row => { const draft = subscriptionDrafts[row.business_id] || { plan_code: 'basic', status: 'pilot', payment_reference: '' }; return <tr key={row.business_id}>
               <td><strong>{row.business_name}</strong><small>{row.industry || 'General'} · {row.county || 'Kenya'}</small></td>
               <td>{row.owner_name}<small>{row.owner_email}</small></td>
               <td><select value={draft.plan_code} onChange={event => setSubscriptionDrafts(old => ({ ...old, [row.business_id]: { ...draft, plan_code: event.target.value } }))}>{plans.map(plan => <option key={plan.code} value={plan.code}>{plan.name} · KSh {plan.monthly_price_kes}</option>)}</select></td>
