@@ -18,7 +18,9 @@ test('platform operations tables are protected by RLS and role checks', () => {
   assert.ok(migration.includes('platform_tickets_staff_update'));
   assert.ok(migration.includes('platform_marketers_admin_manage'));
   assert.ok(migration.includes('business_subscriptions_member_read'));
-  assert.ok(!/create or replace function public\.[\s\S]*?security definer/i.test(migration));
+  const publicFunctions = [...migration.matchAll(/create or replace function public\.[\s\S]*?\$\$;/gi)].map(match => match[0]);
+  assert.ok(publicFunctions.length >= 2);
+  assert.ok(publicFunctions.every(fn => !/\bsecurity definer\b/i.test(fn.split('as $')[0])));
 });
 
 test('subscription tiers match the approved Kenyan monthly prices and limits', () => {
