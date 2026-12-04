@@ -1395,3 +1395,10 @@ export async function submitSupportTicket(input: {
 export async function getMySupportTickets(userId: string): Promise<PlatformTicket[]> {
   return request<PlatformTicket[]>('rest/v1/platform_tickets?select=*&requester_user_id=eq.' + encodeURIComponent(userId) + '&order=created_at.desc&limit=30');
 }
+
+
+export async function deletePlatformFaq(id: string): Promise<void> {
+  await request<unknown>('rest/v1/platform_faqs?id=eq.' + encodeURIComponent(id), {
+    method: 'DELETE', prefer: 'return=minimal',
+  });
+}
