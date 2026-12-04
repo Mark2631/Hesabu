@@ -485,9 +485,25 @@ async function businessRows<T extends DbRow>(
   select: string,
   order?: string,
 ): Promise<T[]> {
-  const query = new URLSearchParams({ select, business_id: 'eq.' + businessId });
-  if (order) query.set('order', order);
-  return request<T[]>('rest/v1/' + table + '?' + query.toString());
+  // PostgREST commonly caps a response at 1,000 rows. Fetch stable 500-row
+  // pages so long-running shops do not silently lose older records at that cap.
+  // The caller still receives the full history; screen-level lazy loading and
+  // aggregate reporting are the next scale step for very large workspaces.
+  const base = new URLSearchParams({ select, business_id: 'eq.' + businessId });
+  base.set('order', order ? order + ',id.asc' : 'id.asc');
+  const pageSize = 500;
+  const rows: T[] = [];
+  let offset = 0;
+  while (true) {
+    const query = new URLSearchParams(base);
+    query.set('limit', String(pageSize));
+    query.set('offset', String(offset));
+    const page = await request<T[]>('rest/v1/' + table + '?' + query.toString());
+    rows.push(...page);
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+  return rows;
 }
 
 async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
