@@ -5,7 +5,7 @@ import {
   Save, Search, ShieldCheck, Users, X,
 } from 'lucide-react';
 import {
-  createPlatformMarketer, getPlatformBusinesses, getPlatformDashboard, getPlatformFaqs,
+  createPlatformMarketer, deletePlatformFaq, getPlatformBusinesses, getPlatformDashboard, getPlatformFaqs,
   getPlatformMarketers, getPlatformTickets, getSubscriptionPlans, updatePlatformMarketer,
   updatePlatformTicket, savePlatformFaq, saveBusinessSubscription,
   type PlatformBusiness, type PlatformFaq, type PlatformMarketer, type PlatformTicket,
@@ -43,7 +43,7 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
   const [ticketResponses, setTicketResponses] = useState<Record<string, string>>({});
   const [subscriptionDrafts, setSubscriptionDrafts] = useState<Record<string, { plan_code: string; status: string; payment_reference: string }>>({});
   const [marketerForm, setMarketerForm] = useState({ full_name: '', email: '', phone: '', county: '', referral_code: '', commission_rate: '0', notes: '' });
-  const [faqForm, setFaqForm] = useState({ category: 'Getting started', question: '', answer: '', published: true });
+  const [faqForm, setFaqForm] = useState<{ id?: string; category: string; question: string; answer: string; published: boolean }>({ category: 'Getting started', question: '', answer: '', published: true });
 
   const load = async () => {
     setLoading(true);
@@ -127,13 +127,29 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
     event.preventDefault();
     setSaving(true);
     try {
-      await savePlatformFaq({ ...faqForm, sort_order: faqs.length });
+      await savePlatformFaq({ ...faqForm, sort_order: faqForm.id ? (faqs.find(item => item.id === faqForm.id)?.sort_order ?? faqs.length) : faqs.length });
       setFaqForm({ category: 'Getting started', question: '', answer: '', published: true });
       await load();
-      onNotify('Help article published', 'The answer is available in the customer help centre.');
+      onNotify(faqForm.id ? 'Help article updated' : 'Help article saved', 'The help centre content has been updated.');
     } catch { setError('The help article could not be saved.'); }
     finally { setSaving(false); }
   };
+
+  const handleFaqDelete = async (faq: PlatformFaq) => {
+    if (!window.confirm('Delete this help article? Customers will no longer see it.')) return;
+    setSaving(true);
+    try {
+      await deletePlatformFaq(faq.id);
+      if (faqForm.id === faq.id) setFaqForm({ category: 'Getting started', question: '', answer: '', published: true });
+      await load();
+      onNotify('Help article deleted');
+    } catch { setError('The help article could not be deleted.'); }
+    finally { setSaving(false); }
+  };
+
+  const editFaq = (faq: PlatformFaq) => setFaqForm({
+    id: faq.id, category: faq.category, question: faq.question, answer: faq.answer, published: faq.published,
+  });
 
   const changeMarketerStatus = async (marketer: PlatformMarketer, status: string) => {
     setSaving(true);
@@ -227,9 +243,9 @@ export default function PlatformOperations({ userName, onClose, onNotify }: {
             <label>Question<input value={faqForm.question} onChange={event => setFaqForm(old => ({ ...old, question: event.target.value }))} minLength={8} maxLength={240} required placeholder="How do I record a cash sale?"/></label>
             <label>Answer<textarea value={faqForm.answer} onChange={event => setFaqForm(old => ({ ...old, answer: event.target.value }))} minLength={10} maxLength={6000} required placeholder="Write a direct, step-by-step answer…"/></label>
             <label className="hesabu-ops-check"><input type="checkbox" checked={faqForm.published} onChange={event => setFaqForm(old => ({ ...old, published: event.target.checked }))}/> Publish immediately</label>
-            <button className="hesabu-ops-primary" disabled={saving}><Plus size={15}/> Save help article</button>
+            <div className="hesabu-ops-form-actions"><button className="hesabu-ops-primary" disabled={saving}><Save size={15}/>{faqForm.id ? 'Save changes' : 'Save help article'}</button>{faqForm.id && <button type="button" className="hesabu-ops-secondary" onClick={() => setFaqForm({ category: 'Getting started', question: '', answer: '', published: true })}>Cancel edit</button>}</div>
           </form>
-          <div className="hesabu-ops-faq-list">{faqs.map(faq => <article key={faq.id}><div><span>{faq.category} · {faq.published ? 'Published' : 'Draft'}</span><h3>{faq.question}</h3><p>{faq.answer}</p></div><span className={faq.published ? 'faq-live' : 'faq-draft'}>{faq.published ? 'LIVE' : 'DRAFT'}</span></article>)}</div>
+          <div className="hesabu-ops-faq-list">{faqs.map(faq => <article key={faq.id}><div><span>{faq.category} · {faq.published ? 'Published' : 'Draft'}</span><h3>{faq.question}</h3><p>{faq.answer}</p><div className="hesabu-ops-faq-actions"><button type="button" onClick={() => editFaq(faq)}>Edit</button><button type="button" onClick={() => void handleFaqDelete(faq)} disabled={saving}>Delete</button></div></div><span className={faq.published ? 'faq-live' : 'faq-draft'}>{faq.published ? 'LIVE' : 'DRAFT'}</span></article>)}</div>
         </section>}
         {tab === 'plans' && <section className="hesabu-ops-content">
           <div className="hesabu-ops-toolbar"><div><h2>Subscription packages</h2><p>Monthly pricing in Kenyan shillings. Activation is manual during the pilot; no payment is simulated.</p></div></div>
