@@ -38,7 +38,7 @@ Basic includes core sales, expenses, stock, customer/supplier balances and basic
 - Existing unused indexes were not removed. The pilot has almost no query history, so an "unused" warning is not enough evidence to drop an index that may be needed as a business grows.
 - Table partitioning and separate databases are not justified at the current volume.
 
-**Known scaling work:** `getCloudWorkspace` still hydrates all visible operational rows into browser memory when a workspace opens. That is manageable for the current pilot, but it is not the long-term pattern for businesses with years of invoices, payments and journal lines. The next data-performance phase should move large tables to screen-level cursor/range pagination and move lifetime dashboard/report totals into aggregate RPCs. Do not add arbitrary row caps that silently hide older transactions or corrupt financial totals.
+**Known scaling work:** `businessRows` now fetches stable 500-row pages, avoiding PostgREST's default response cap silently hiding older records. However, `getCloudWorkspace` still hydrates all visible operational rows into browser memory when a workspace opens. That is manageable for the current pilot, but it is not the long-term pattern for businesses with years of invoices, payments and journal lines. The next data-performance phase should move large tables to screen-level cursor/range pagination and move lifetime dashboard/report totals into aggregate RPCs. Do not add arbitrary row caps that silently hide older transactions or corrupt financial totals.
 
 ## Security and release notes
 
