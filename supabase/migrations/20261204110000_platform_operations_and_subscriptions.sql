@@ -288,7 +288,10 @@ returns table (
   owner_name text,
   owner_email text,
   plan_code text,
-  subscription_status text
+  subscription_status text,
+  payment_reference text,
+  current_period_start timestamptz,
+  current_period_end timestamptz
 )
 language sql
 stable
