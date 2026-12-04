@@ -10,7 +10,7 @@ const migration = await readFile(resolve(root, 'supabase/migrations/202612041300
 test('package limits are returned only to authenticated business members', () => {
   assert.ok(migration.includes('app_private.get_business_entitlements(p_business_id)'));
   assert.ok(migration.includes('app_private.is_business_member(p_business_id)'));
-  assert.ok(migration.includes('public.get_business_entitlements(p_business_id)'));
+  assert.ok(migration.includes('select app_private.get_business_entitlements(p_business_id)'));
   assert.ok(migration.includes("'can_add_product'"));
   assert.ok(migration.includes("'can_invite_member'"));
   assert.ok(migration.includes("'can_upload_document'"));
