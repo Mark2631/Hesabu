@@ -32,7 +32,7 @@ import {
   listMyBusinesses, postCloudExpense, postCloudPayment, postCloudSaleWithType,
   postCloudSupplierPayment, postCloudUnmatchedReceipt, matchCloudUnmatchedReceipt, receiveCloudPurchaseOrder, restoreCloudSession,
   saveBusinessPreferences, saveCloudBusinessProfile, saveCloudWhatsAppDestination, updateCloudBusinessMember, revokeCloudBusinessInvitation,
-  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl, getPlatformAccess,
+  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl, getPlatformAccess, getPlatformAccess,
   type SignUpInput, type SupabaseUser,
 } from './lib/supabase';
 import type {
@@ -3973,6 +3973,13 @@ function App() {
     navigate('settings');
     notify('Add a WhatsApp destination', 'Enter your business WhatsApp number in Settings before preparing the daily summary.');
   };
+  if (platformMode && cloudAccount && platformRole) {
+    return <PlatformOperations
+      userName={String(cloudAccount.user.user_metadata?.display_name || cloudAccount.user.email || 'Platform admin')}
+      onClose={() => setPlatformMode(false)}
+      onNotify={notify}
+    />;
+  }
   if (cloudRestoring) return <main className="auth-page"><section className="cloud-account-card cloud-loading-card"><span className="brand-mark"><HesabuMark /></span><h1>Hesabu</h1><p>Getting your business ready…</p></section></main>;
   if (cloudAccount && !cloudWorkspaceReady) return <main className="auth-page">
     <section className="cloud-account-card cloud-loading-card">
@@ -4018,14 +4025,6 @@ function App() {
           {!sidebarCollapsed && <div className="nav-group-label">{group.title}</div>}
           {group.items.map(item => {
             const Icon = item.icon;
-            if (platformMode && cloudAccount && platformRole) {
-    return <PlatformOperations
-      userName={String(cloudAccount.user.user_metadata?.display_name || cloudAccount.user.email || 'Platform admin')}
-      onClose={() => setPlatformMode(false)}
-      onNotify={notify}
-    />;
-  }
-
   return <button key={item.id} title={sidebarCollapsed ? item.label : undefined} onClick={() => navigate(item.id)} className={'nav-item ' + (active === item.id ? 'nav-item-active' : '')}>
               <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
               {item.id === 'inventory' && data.products.some(product => product.quantity <= product.reorderLevel) && <i className="nav-alert" />}
