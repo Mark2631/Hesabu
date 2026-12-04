@@ -14,6 +14,8 @@ import { addBusinessDays, businessDate, formatBusinessDate, formatBusinessDateTi
 import { makePublicDemoData } from './demo-data';
 import { createXlsxWorkbook } from './xlsx';
 import DocumentInbox from './DocumentInbox';
+import PlatformOperations from './PlatformOperations';
+import SupportCenter from './SupportCenter';
 const EMPTY_WORKSPACE_DATA: AppData = {
   profile: {
     name: 'Your business', legalName: '', owner: '', email: '', phone: '',
@@ -30,7 +32,7 @@ import {
   listMyBusinesses, postCloudExpense, postCloudPayment, postCloudSaleWithType,
   postCloudSupplierPayment, postCloudUnmatchedReceipt, matchCloudUnmatchedReceipt, receiveCloudPurchaseOrder, restoreCloudSession,
   saveBusinessPreferences, saveCloudBusinessProfile, saveCloudWhatsAppDestination, updateCloudBusinessMember, revokeCloudBusinessInvitation,
-  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl,
+  sendPasswordRecoveryEmail, signInWithPassword, signOut, signUpWithPassword, updatePasswordFromRecovery, restoreSessionFromUrl, getPlatformAccess,
   type SignUpInput, type SupabaseUser,
 } from './lib/supabase';
 import type {
@@ -2892,6 +2894,9 @@ function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [platformRole, setPlatformRole] = useState<'admin' | 'support' | null>(null);
+  const [platformMode, setPlatformMode] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<(Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }) | null>(null);
   const [appInstalled, setAppInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 
@@ -3187,6 +3192,16 @@ function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('hesabu:theme:v2', theme); } catch { /* Keep this session's theme. */ }
   }, [theme]);
+
+  useEffect(() => {
+    let current = true;
+    setPlatformRole(null);
+    if (!cloudAccount) { setPlatformMode(false); return; }
+    getPlatformAccess(cloudAccount.user.id)
+      .then(access => { if (current) setPlatformRole(access?.role ?? null); })
+      .catch(() => { if (current) setPlatformRole(null); });
+    return () => { current = false; };
+  }, [cloudAccount?.user.id]);
 
   const metrics = useMemo(() => getMetrics(data), [data]);
   const activeMember = data.teamMembers.find(member => member.id === activeMemberId && member.status === 'active')
@@ -3958,6 +3973,12 @@ function App() {
     navigate('settings');
     notify('Add a WhatsApp destination', 'Enter your business WhatsApp number in Settings before preparing the daily summary.');
   };
+  if (platformMode && cloudAccount && platformRole) {
+    return <PlatformOperations
+      userName={String(cloudAccount.user.user_metadata?.display_name || cloudAccount.user.email || 'Platform admin')}
+      onClose={() => setPlatformMode(false)}
+    />;
+  }
   if (cloudRestoring) return <main className="auth-page"><section className="cloud-account-card cloud-loading-card"><span className="brand-mark"><HesabuMark /></span><h1>Hesabu</h1><p>Getting your business ready…</p></section></main>;
   if (cloudAccount && !cloudWorkspaceReady) return <main className="auth-page">
     <section className="cloud-account-card cloud-loading-card">
@@ -4003,7 +4024,7 @@ function App() {
           {!sidebarCollapsed && <div className="nav-group-label">{group.title}</div>}
           {group.items.map(item => {
             const Icon = item.icon;
-            return <button key={item.id} title={sidebarCollapsed ? item.label : undefined} onClick={() => navigate(item.id)} className={'nav-item ' + (active === item.id ? 'nav-item-active' : '')}>
+  return <button key={item.id} title={sidebarCollapsed ? item.label : undefined} onClick={() => navigate(item.id)} className={'nav-item ' + (active === item.id ? 'nav-item-active' : '')}>
               <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
               {item.id === 'inventory' && data.products.some(product => product.quantity <= product.reorderLevel) && <i className="nav-alert" />}
               {item.id === 'payments' && data.payments.some(payment => payment.status === 'pending') && <i className="nav-alert nav-alert-blue" />}
@@ -4054,6 +4075,8 @@ function App() {
               <div className="account-detail-row"><span>Business</span><strong>{data.profile.name || cloudAccount?.business.name || 'Sample workspace'}</strong></div>
               <div className="account-detail-row"><span>Access</span><strong>{activeMember?.role || 'Owner'}</strong></div>
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); navigate('settings'); }}><Settings size={15} /><span><strong>Business settings</strong><small>Profile, team and preferences</small></span><ChevronRight size={14} /></button>
+              {!demoMode && cloudAccount && <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setSupportOpen(true); }}><MessageCircle size={15} /><span><strong>Help & support</strong><small>FAQs, inquiries and complaints</small></span><ChevronRight size={14} /></button>}
+              {platformRole && !demoMode && <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); setPlatformMode(true); }}><ShieldCheck size={15} /><span><strong>Hesabu Operations</strong><small>Platform management portal</small></span><ChevronRight size={14} /></button>}
               <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); if (demoMode) exitDemo(); else void handleCloudSignOut(); }}><LogOut size={15} /><span><strong>{demoMode ? 'Exit demo' : 'Sign out'}</strong><small>{demoMode ? 'Return to the Hesabu introduction' : 'Sign out of this account'}</small></span></button>
             </div>}
           </div>
@@ -4142,6 +4165,13 @@ function App() {
       setDialog({ kind: 'stk', invoiceId: selectedInvoice.id });
     }} cloudMode={Boolean(cloudAccount)} />}
     {notice && <div className="toast" role="status"><CheckCircle2 size={17} /><span><strong>{notice.title}</strong>{notice.detail && <small>{notice.detail}</small>}</span><button onClick={closeNotice} aria-label="Dismiss notification"><X size={15} /></button></div>}
+    {supportOpen && cloudAccount && <SupportCenter
+      userId={cloudAccount.user.id}
+      businessId={cloudAccount.business.id}
+      name={activeMember?.name || data.profile.owner || 'Business owner'}
+      email={cloudAccount.user.email || data.profile.email}
+      onClose={() => setSupportOpen(false)}
+    />}
   </div>;
 }
 
