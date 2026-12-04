@@ -47,3 +47,14 @@ test('initial admin grant resolves by email and does not hardcode a generated UU
   assert.ok(migration.includes("where lower(u.email) = lower('mwanginewton107@gmail.com')"));
   assert.ok(!migration.includes('e8579068-5c22-48cb-a256-f93dd166d024'));
 });
+
+
+test('existing document and feedback policies are indexed and avoid per-row auth lookups', () => {
+  for (const index of [
+    'business_documents_uploaded_by_idx',
+    'business_feedback_business_id_idx',
+    'business_feedback_submitted_by_idx',
+  ]) assert.ok(migration.includes(index), index);
+  assert.ok(migration.includes('uploaded_by = (select auth.uid())'));
+  assert.ok(migration.includes('submitted_by = (select auth.uid())'));
+});
