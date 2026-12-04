@@ -1185,3 +1185,161 @@ export async function processBusinessDocument(
     body: { businessId, documentId },
   });
 }
+
+
+export interface PlatformAccess {
+  role: 'admin' | 'support';
+  status: 'active' | 'suspended';
+}
+export interface PlatformTicket {
+  id: string;
+  business_id: string | null;
+  requester_user_id: string | null;
+  requester_name: string;
+  requester_email: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: string;
+  priority: string;
+  assigned_to: string | null;
+  staff_response: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface PlatformMarketer {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  county: string | null;
+  referral_code: string;
+  commission_rate: number;
+  status: string;
+  notes: string | null;
+  created_at: string;
+}
+export interface PlatformFaq {
+  id: string;
+  category: string;
+  question: string;
+  answer: string;
+  published: boolean;
+  sort_order: number;
+  created_at: string;
+}
+export interface SubscriptionPlan {
+  code: string;
+  name: string;
+  monthly_price_kes: number;
+  description: string;
+  limits: Record<string, number>;
+  features: string[];
+  active: boolean;
+  sort_order: number;
+}
+export interface PlatformBusiness {
+  business_id: string;
+  business_name: string;
+  industry: string | null;
+  county: string | null;
+  created_at: string;
+  owner_name: string;
+  owner_email: string;
+  plan_code: string | null;
+  subscription_status: string | null;
+}
+
+export async function getPlatformAccess(userId: string): Promise<PlatformAccess | null> {
+  const current = await validSession();
+  if (!current || current.user.id !== userId) return null;
+  const rows = await request<PlatformAccess[]>('rest/v1/platform_members?select=role,status&user_id=eq.' + encodeURIComponent(userId) + '&limit=1', {
+    accessToken: current.access_token,
+  });
+  return rows[0]?.status === 'active' ? rows[0] : null;
+}
+
+export async function getPlatformDashboard(): Promise<Record<string, number>> {
+  return request<Record<string, number>>('rest/v1/rpc/platform_dashboard_summary', {
+    method: 'POST', body: {},
+  });
+}
+
+export async function getPlatformBusinesses(): Promise<PlatformBusiness[]> {
+  return request<PlatformBusiness[]>('rest/v1/rpc/list_platform_businesses', {
+    method: 'POST', body: { p_limit: 100, p_offset: 0 },
+  });
+}
+
+export async function getPlatformTickets(): Promise<PlatformTicket[]> {
+  return request<PlatformTicket[]>('rest/v1/platform_tickets?select=*&order=created_at.desc&limit=100');
+}
+
+export async function updatePlatformTicket(id: string, updates: {
+  status?: string; priority?: string; assigned_to?: string | null; staff_response?: string | null;
+}): Promise<void> {
+  await request<unknown>('rest/v1/platform_tickets?id=eq.' + encodeURIComponent(id), {
+    method: 'PATCH', body: { ...updates, updated_at: new Date().toISOString() }, prefer: 'return=minimal',
+  });
+}
+
+export async function getPlatformMarketers(): Promise<PlatformMarketer[]> {
+  return request<PlatformMarketer[]>('rest/v1/platform_marketers?select=*&order=created_at.desc&limit=100');
+}
+
+export async function createPlatformMarketer(input: {
+  full_name: string; email: string; phone?: string; county?: string; referral_code: string;
+  commission_rate: number; notes?: string; status?: string;
+}): Promise<void> {
+  await request<unknown>('rest/v1/platform_marketers', {
+    method: 'POST',
+    body: { ...input, created_by: readSession()?.user.id },
+    prefer: 'return=minimal',
+  });
+}
+
+export async function updatePlatformMarketer(id: string, updates: {
+  status?: string; commission_rate?: number; notes?: string;
+}): Promise<void> {
+  await request<unknown>('rest/v1/platform_marketers?id=eq.' + encodeURIComponent(id), {
+    method: 'PATCH', body: updates, prefer: 'return=minimal',
+  });
+}
+
+export async function getPlatformFaqs(): Promise<PlatformFaq[]> {
+  return request<PlatformFaq[]>('rest/v1/platform_faqs?select=*&order=sort_order.asc,created_at.desc&limit=100');
+}
+
+export async function savePlatformFaq(input: {
+  id?: string; category: string; question: string; answer: string; published: boolean; sort_order: number;
+}): Promise<void> {
+  await request<unknown>('rest/v1/platform_faqs' + (input.id ? '?on_conflict=id' : ''), {
+    method: 'POST',
+    body: { ...input, created_by: readSession()?.user.id },
+    prefer: input.id ? 'resolution=merge-duplicates,return=minimal' : 'return=minimal',
+  });
+}
+
+export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+  return request<SubscriptionPlan[]>('rest/v1/subscription_plans?select=*&order=sort_order.asc');
+}
+
+export async function saveBusinessSubscription(input: {
+  business_id: string; plan_code: string; status: string; current_period_start?: string | null;
+  current_period_end?: string | null; payment_reference?: string | null; notes?: string | null;
+}): Promise<void> {
+  await request<unknown>('rest/v1/business_subscriptions?on_conflict=business_id', {
+    method: 'POST',
+    body: { ...input, activated_by: readSession()?.user.id, payment_method: 'manual' },
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+}
+
+export async function submitSupportTicket(input: {
+  business_id?: string | null; requester_user_id: string; requester_name: string; requester_email: string;
+  category: string; subject: string; message: string;
+}): Promise<void> {
+  await request<unknown>('rest/v1/platform_tickets', {
+    method: 'POST', body: input, prefer: 'return=minimal',
+  });
+}
