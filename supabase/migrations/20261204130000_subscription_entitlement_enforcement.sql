@@ -179,9 +179,17 @@ as $$
 declare
   v_limit integer;
   v_count integer;
+  v_should_check boolean := false;
 begin
-  if new.role <> 'owner' and new.status = 'active'
-     and (tg_op = 'INSERT' or old.status is distinct from 'active') then
+  if new.role <> 'owner' and new.status = 'active' then
+    if tg_op = 'INSERT' then
+      v_should_check := true;
+    else
+      v_should_check := old.status is distinct from 'active';
+    end if;
+  end if;
+
+  if v_should_check then
     v_limit := coalesce((app_private.business_plan_limits(new.business_id) ->> 'team_members')::integer, 1);
     select count(*)::integer into v_count
     from public.business_members bm
