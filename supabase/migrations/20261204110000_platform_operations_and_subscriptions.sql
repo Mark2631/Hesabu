@@ -229,7 +229,10 @@ set search_path = ''
 as $$
   select case when app_private.is_platform_staff() then jsonb_build_object(
     'businesses', (select count(*) from public.businesses),
-    'active_subscriptions', (select count(*) from public.business_subscriptions where status in ('active', 'pilot', 'trialing')),
+    'active_subscriptions', (
+      (select count(*) from public.business_subscriptions where status in ('active', 'pilot', 'trialing'))
+      + (select count(*) from public.businesses b where not exists (select 1 from public.business_subscriptions bs where bs.business_id = b.id))
+    ),
     'pending_subscriptions', (select count(*) from public.business_subscriptions where status = 'pending'),
     'open_tickets', (select count(*) from public.platform_tickets where status in ('new', 'open', 'waiting_customer')),
     'active_marketers', (select count(*) from public.platform_marketers where status = 'active')
@@ -267,7 +270,7 @@ as $$
   select b.id, b.name, b.industry, b.county, b.created_at,
     coalesce(nullif(trim(p.display_name), ''), 'Business owner'),
     coalesce(u.email, ''),
-    s.plan_code, s.status, s.payment_reference, s.current_period_start, s.current_period_end
+    coalesce(s.plan_code, 'basic'), coalesce(s.status, 'pilot'), s.payment_reference, s.current_period_start, s.current_period_end
   from public.businesses b
   left join public.profiles p on p.id = b.owner_id
   left join auth.users u on u.id = b.owner_id
