@@ -1343,3 +1343,8 @@ export async function submitSupportTicket(input: {
     method: 'POST', body: input, prefer: 'return=minimal',
   });
 }
+
+
+export async function getMySupportTickets(userId: string): Promise<PlatformTicket[]> {
+  return request<PlatformTicket[]>('rest/v1/platform_tickets?select=*&requester_user_id=eq.' + encodeURIComponent(userId) + '&order=created_at.desc&limit=30');
+}
