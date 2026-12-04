@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, BookOpen, CheckCircle2, CircleHelp, CreditCard, LifeBuoy, LoaderCircle, MessageSquare, Send, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, CircleHelp, CreditCard, LifeBuoy, LoaderCircle, MessageSquare, Send, X } from 'lucide-react';
 import { getMySupportTickets, getPlatformFaqs, getSubscriptionPlans, submitSupportTicket, type PlatformFaq, type PlatformTicket, type SubscriptionPlan } from './lib/supabase';
 import './support-center.css';
 
