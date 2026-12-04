@@ -312,13 +312,13 @@ insert into public.subscription_plans (code, name, monthly_price_kes, descriptio
 values
   ('basic', 'Basic', 199, 'Essential daily records for a small shop getting organised.',
    '{"team_members":1,"monthly_documents":25,"products":100}'::jsonb,
-   '["Sales and expenses","Stock tracking","Customer and supplier balances","Basic business reports","25 document captures per month","In-app support"]'::jsonb, 1),
+   '["Sales and expenses","Stock tracking","Customer and supplier balances","Basic business reports","25 document captures per month","1 team seat including owner"]'::jsonb, 1),
   ('gold', 'Gold', 299, 'More room to operate with a small team and deeper business visibility.',
    '{"team_members":3,"monthly_documents":100,"products":1000}'::jsonb,
-   '["Everything in Basic","100 document captures per month","Up to 3 team members","Advanced reports and Excel exports","WhatsApp-ready daily summary","Priority support"]'::jsonb, 2),
+   '["Everything in Basic","100 document captures per month","Up to 3 team seats including owner","Up to 1,000 active products","Priority support"]'::jsonb, 2),
   ('diamond', 'Diamond', 599, 'Full operating support for growing businesses with larger teams.',
    '{"team_members":10,"monthly_documents":500,"products":5000}'::jsonb,
-   '["Everything in Gold","500 document captures per month","Up to 10 team members","Guided onboarding","Priority support"]'::jsonb, 3)
+   '["Everything in Gold","500 document captures per month","Up to 10 team seats including owner","Up to 5,000 active products","Guided onboarding"]'::jsonb, 3)
 on conflict (code) do update set
   name = excluded.name,
   monthly_price_kes = excluded.monthly_price_kes,
