@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, BookOpen, CircleHelp, CreditCard, LifeBuoy, LoaderCircle, MessageSquare, Send, X } from 'lucide-react';
-import { getMySupportTickets, getPlatformFaqs, getSubscriptionPlans, submitSupportTicket, type PlatformFaq, type PlatformTicket, type SubscriptionPlan } from './lib/supabase';
+import { getBusinessEntitlements, getMySupportTickets, getPlatformFaqs, getSubscriptionPlans, submitSupportTicket, type BusinessEntitlements, type PlatformFaq, type PlatformTicket, type SubscriptionPlan } from './lib/supabase';
 import './support-center.css';
 
 export default function SupportCenter({ userId, businessId, name, email, onClose, onNotify }: {
@@ -10,6 +10,7 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
   const [faqs, setFaqs] = useState<PlatformFaq[]>([]);
   const [tickets, setTickets] = useState<PlatformTicket[]>([]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [entitlements, setEntitlements] = useState<BusinessEntitlements | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -21,10 +22,11 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
   const load = async () => {
     setLoading(true);
     try {
-      const [faqRows, ticketRows, planRows] = await Promise.all([getPlatformFaqs(), getMySupportTickets(userId), getSubscriptionPlans()]);
+      const [faqRows, ticketRows, planRows, packageInfo] = await Promise.all([getPlatformFaqs(), getMySupportTickets(userId), getSubscriptionPlans(), getBusinessEntitlements(businessId)]);
       setFaqs(faqRows.filter(item => item.published));
       setTickets(ticketRows);
       setPlans(planRows);
+      setEntitlements(packageInfo);
     } catch { setError('Help content could not be loaded. You can still send a support request.'); }
     finally { setLoading(false); }
   };
@@ -51,6 +53,14 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
         <section className="hesabu-support-section"><div className="hesabu-support-section-title"><BookOpen size={16}/><h3>Common questions</h3></div>
           {loading ? <p className="hesabu-support-muted"><LoaderCircle size={15}/> Loading help articles…</p> : faqs.length ? faqs.map(faq => <article className="hesabu-support-faq" key={faq.id}><button onClick={() => setExpanded(expanded === faq.id ? null : faq.id)}><span>{faq.question}</span><span>{expanded === faq.id ? '−' : '+'}</span></button>{expanded === faq.id && <p>{faq.answer}</p>}</article>) : <p className="hesabu-support-muted">Help articles will appear here as the Hesabu team publishes them.</p>}
         </section>
+        {entitlements && <section className="hesabu-support-current-plan">
+          <div><span>YOUR CURRENT PACKAGE</span><strong>{entitlements.plan_name} · KSh {entitlements.monthly_price_kes}/month</strong><small>{entitlements.status === 'pilot' ? 'Pilot access' : entitlements.status.replaceAll('_',' ')}</small></div>
+          <div className="hesabu-support-usage">
+            <span>Documents <strong>{entitlements.usage.monthly_documents}/{entitlements.limits.monthly_documents}</strong></span>
+            <span>Team seats <strong>{entitlements.usage.team_members}/{entitlements.limits.team_members}</strong></span>
+            <span>Active products <strong>{entitlements.usage.products}/{entitlements.limits.products}</strong></span>
+          </div>
+        </section>}
         <section className="hesabu-support-section">
           <div className="hesabu-support-section-title"><CreditCard size={16}/><h3>Hesabu packages</h3></div>
           <div className="hesabu-support-plan-list">{plans.map(plan => <article key={plan.code}>
