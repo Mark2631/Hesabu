@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, BookOpen, CheckCircle2, CircleHelp, LifeBuoy, LoaderCircle, MessageSquare, Send, X } from 'lucide-react';
-import { getMySupportTickets, getPlatformFaqs, submitSupportTicket, type PlatformFaq, type PlatformTicket } from './lib/supabase';
+import { ArrowLeft, BookOpen, CheckCircle2, CircleHelp, CreditCard, LifeBuoy, LoaderCircle, MessageSquare, Send, X } from 'lucide-react';
+import { getMySupportTickets, getPlatformFaqs, getSubscriptionPlans, submitSupportTicket, type PlatformFaq, type PlatformTicket, type SubscriptionPlan } from './lib/supabase';
 import './support-center.css';
 
 export default function SupportCenter({ userId, businessId, name, email, onClose, onNotify }: {
@@ -9,6 +9,7 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
 }) {
   const [faqs, setFaqs] = useState<PlatformFaq[]>([]);
   const [tickets, setTickets] = useState<PlatformTicket[]>([]);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -20,9 +21,10 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
   const load = async () => {
     setLoading(true);
     try {
-      const [faqRows, ticketRows] = await Promise.all([getPlatformFaqs(), getMySupportTickets(userId)]);
+      const [faqRows, ticketRows, planRows] = await Promise.all([getPlatformFaqs(), getMySupportTickets(userId), getSubscriptionPlans()]);
       setFaqs(faqRows.filter(item => item.published));
       setTickets(ticketRows);
+      setPlans(planRows);
     } catch { setError('Help content could not be loaded. You can still send a support request.'); }
     finally { setLoading(false); }
   };
@@ -48,6 +50,16 @@ export default function SupportCenter({ userId, businessId, name, email, onClose
         {error && <div className="hesabu-support-error" role="alert">{error}</div>}
         <section className="hesabu-support-section"><div className="hesabu-support-section-title"><BookOpen size={16}/><h3>Common questions</h3></div>
           {loading ? <p className="hesabu-support-muted"><LoaderCircle size={15}/> Loading help articles…</p> : faqs.length ? faqs.map(faq => <article className="hesabu-support-faq" key={faq.id}><button onClick={() => setExpanded(expanded === faq.id ? null : faq.id)}><span>{faq.question}</span><span>{expanded === faq.id ? '−' : '+'}</span></button>{expanded === faq.id && <p>{faq.answer}</p>}</article>) : <p className="hesabu-support-muted">Help articles will appear here as the Hesabu team publishes them.</p>}
+        </section>
+        <section className="hesabu-support-section">
+          <div className="hesabu-support-section-title"><CreditCard size={16}/><h3>Hesabu packages</h3></div>
+          <div className="hesabu-support-plan-list">{plans.map(plan => <article key={plan.code}>
+            <div><strong>{plan.name}</strong><span>KSh {plan.monthly_price_kes} / month</span></div>
+            <p>{plan.description}</p>
+            <small>{plan.limits.team_members} team seats · {plan.limits.monthly_documents} document captures / month</small>
+            <button type="button" onClick={() => { setCategory('billing'); setSubject('Subscription enquiry: ' + plan.name); setMessage('I would like to know how to activate the ' + plan.name + ' package at KSh ' + plan.monthly_price_kes + ' per month.'); }}>Ask about {plan.name}</button>
+          </article>)}</div>
+          <p className="hesabu-support-muted">Subscriptions are activated manually during the pilot. Hesabu does not collect or simulate payments in this screen. Package allowances are published now; automatic usage enforcement is still being completed.</p>
         </section>
         <form className="hesabu-support-form" onSubmit={submit}>
           <div className="hesabu-support-section-title"><MessageSquare size={16}/><h3>Send a request</h3></div>
